@@ -1,0 +1,169 @@
+export type RunStatus = 'running' | 'completed' | 'failed';
+export type RunSource = 'proxy' | 'replay' | 'demo';
+
+export type StepKind =
+  | 'llm'
+  | 'tool_stub'
+  | 'error';
+
+export interface ToolCallFunction {
+  name: string;
+  arguments: string;
+}
+
+export interface ToolCall {
+  id: string;
+  type: 'function';
+  function: ToolCallFunction;
+}
+
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content: string | null;
+  name?: string;
+  tool_call_id?: string;
+  tool_calls?: ToolCall[];
+}
+
+export interface TokenUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+}
+
+export interface ChatCompletionRequest {
+  model: string;
+  messages: ChatMessage[];
+  tools?: Array<Record<string, unknown>>;
+  tool_choice?: unknown;
+  temperature?: number;
+  max_tokens?: number;
+  stream?: boolean;
+  response_format?: unknown;
+  [key: string]: unknown;
+}
+
+export interface AgentRun {
+  id: string;
+  name: string;
+  source: RunSource;
+  status: RunStatus;
+  model: string;
+  stepCount: number;
+  totalTokens: number;
+  totalLatencyMs: number;
+  estimatedCostUsd: number;
+  parentRunId: string | null;
+  forkedFromStepIndex: number | null;
+  errorSummary: string | null;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgentStep {
+  id: string;
+  runId: string;
+  stepIndex: number;
+  kind: StepKind;
+  model: string;
+  statusCode: number;
+  latencyMs: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  requestHeaders: Record<string, string>;
+  requestBody: ChatCompletionRequest;
+  responseBody: Record<string, unknown> | null;
+  assistantText: string | null;
+  toolCalls: ToolCall[];
+  toolResultName: string | null;
+  toolResultContent: string | null;
+  errorMessage: string | null;
+  streamed: boolean;
+  createdAt: string;
+}
+
+export interface RunDetail {
+  run: AgentRun;
+  steps: AgentStep[];
+}
+
+export type AssertionType =
+  | 'status_ok'
+  | 'json_valid'
+  | 'contains_text'
+  | 'not_contains_text'
+  | 'tool_called'
+  | 'max_latency_ms'
+  | 'max_tokens';
+
+export interface AssertionRule {
+  id: string;
+  type: AssertionType;
+  value?: string | number;
+  description?: string;
+}
+
+export interface AssertionResult {
+  ruleId: string;
+  type: AssertionType;
+  passed: boolean;
+  message: string;
+}
+
+export interface RecordedToolStub {
+  toolName: string;
+  callArguments?: string;
+  output: string;
+}
+
+export interface RegressionTestSpec {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  sourceRunId: string | null;
+  sourceStepIndex: number;
+  model: string;
+  requestMessages: ChatMessage[];
+  tools?: Array<Record<string, unknown>>;
+  recordedToolStubs: RecordedToolStub[];
+  assertions: AssertionRule[];
+  baselineOutput?: {
+    assistantText: string | null;
+    toolCalls: ToolCall[];
+    statusCode: number;
+    latencyMs: number;
+    totalTokens: number;
+    errorMessage: string | null;
+  };
+  createdAt: string;
+}
+
+export interface DiffLine {
+  type: 'same' | 'added' | 'removed';
+  text: string;
+}
+
+export interface ReplayPayload {
+  fromStepIndex: number;
+  model?: string;
+  temperature?: number;
+  editedMessages?: ChatMessage[];
+  responseFormat?: unknown;
+  simulateDemoFix?: boolean;
+}
+
+export interface ReplayComparison {
+  originalRun: AgentRun;
+  replayedRun: AgentRun;
+  originalStep: AgentStep;
+  replayedStep: AgentStep;
+  originalOutputText: string;
+  replayedOutputText: string;
+  diffLines: DiffLine[];
+  tokenDelta: number;
+  latencyDeltaMs: number;
+  injectedToolStubs: RecordedToolStub[];
+}

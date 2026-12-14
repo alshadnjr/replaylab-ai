@@ -1,0 +1,39 @@
+{
+  "name": "rewind-agent",
+  "version": "0.1.0",
+  "description": "Local-first time-travel debugger, OpenAI-compatible trace proxy, and regression test generator for AI agents.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "bin": {
+    "rewind": "./server/dist/cli.js"
+  },
+  "scripts": {
+    "build:shared": "npm run build -w shared",
+    "build": "npm run build -w shared && npm run build -w server && npm run build -w web",
+    "dev": "npm run build -w shared && concurrently -n api,web -c cyan,green \"npm run dev -w server\" \"npm run dev -w web\"",
+    "start": "node server/dist/index.js",
+    "rewind": "node server/dist/cli.js",
+    "test": "npm run build -w shared && npm test -w server",
+    "test:regressions": "npm run build -w shared && npm run build -w server && node server/dist/cli.js test --offline",
+    "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w web",
+    "lint": "eslint shared/src server/src server/tests web/src"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.22.0",
+    "globals": "^16.0.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1"
+  }
+}

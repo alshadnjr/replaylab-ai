@@ -1,0 +1,51 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import cors from 'cors';
+import type { Express, NextFunction, Request, Response } from 'express';
+import type { RewindConfig } from './config.js';
+import { RewindStore } from './db.js';
+import { createProxyRouter } from './proxy.js';
+import { createApiRouter } from './api.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+export function createApp(config: RewindConfig, customStore?: RewindStore): {
+  app: Express;
+  store: RewindStore;
+} {
+  const store = customStore ?? new RewindStore(config.dbPath);
+  const app = express();
+
+  app.use(
+    cors({
+      origin: [
+        'http://127.0.0.1:4101',
+        'http://localhost:4101',
+        `http://${config.host}:${config.port}`,
+        `http://localhost:${config.port}`,
+      ],
+    })
+  );
+  app.use(express.json({ limit: '10mb' }));
+
+  app.use('/v1', createProxyRouter(store, config));
+  app.use('/api', createApiRouter(store, config));
+
+  // Serve built web UI in production mode (`npm start`)
+  const webDist = path.resolve(__dirname, '../../web/dist');
+  if (fs.existsSync(webDist)) {
+    app.use(express.static(webDist));
+    app.get(/^(?!\/(?:v1|api)\/).*/, (_req: Request, res: Response) => {
+      res.sendFile(path.join(webDist, 'index.html'));
+    });
+  }
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const message = err instanceof Error ? err.message : 'Internal server error';
+    res.status(500).json({ error: message });
+  });
+
+  return { app, store };
+}

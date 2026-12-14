@@ -1,0 +1,30 @@
+# Rewind Build Plan (`PLAN.md`)
+
+- [x] **Step 1 — Research (`RESEARCH.md`):** Study 5 licensed open-source tracing/replay/eval repos (`langfuse`, `promptfoo`, `helicone`, `opik`, `openllmetry`), check licenses & open issues, define Rewind's gap.
+- [x] **Step 2 — Architecture & Plan (`DECISIONS.md`, `PLAN.md`):** Workspace layout (`shared`, `server`, `web`), MIT license, `.env.example`, `.gitignore`, TypeScript + `node:sqlite` foundation.
+- [x] **Milestone 1 — OpenAI Proxy + SQLite + Security:**
+  - [x] Shared types, diff utility, assertion evaluator, secret redactor (`shared/`)
+  - [x] SQLite schema & queries (`runs`, `steps`, `regression_tests`, WAL mode)
+  - [x] OpenAI-compatible proxy (`POST /v1/chat/completions` JSON + SSE stream teeing, `GET /v1/models`)
+  - [x] Run correlation (`x-rewind-run-id` + message prefix continuity)
+  - [x] Proxy, streaming, redaction & error-recording automated tests
+- [ ] **Milestone 2 — Web UI (Run List & Step Timeline):**
+  - [ ] Theme system (dark & light mode persisted + toggle button & keyboard shortcut)
+  - [ ] Run list sidebar (search, status/source filters, token/latency summaries, empty/loading/error states)
+  - [ ] Step-by-step timeline inspector (prompt, system, assistant, tool calls, tool responses, HTTP/parse errors, JSON viewer, keyboard shortcuts `j/k/r/t//`)
+- [ ] **Milestone 3 — Time-Travel Replay & Side-by-Side Diff:**
+  - [ ] Replay engine (`/api/runs/:id/replay`) from step `k` with prompt/messages/model overrides
+  - [ ] Safe recorded tool injection (zero live tool execution) + demo simulated replay fallback (no API key)
+  - [ ] UI Replay drawer + Side-by-Side Diff modal/view (text diff, tool-call diff, token/latency/status delta)
+  - [ ] Automated replay safety & diff tests
+- [ ] **Milestone 4 — "Save as Test", Regression CLI & GitHub Actions:**
+  - [ ] UI "Save as test" builder + test suite drawer/tab
+  - [ ] CLI (`rewind test`, `--offline` / `--live`, `--filter`, exit codes)
+  - [ ] Portable `.rewind/tests/*.rewind-test.json` test specs
+  - [ ] `.github/workflows/ci.yml` (typecheck, lint, unit/integration tests, build, offline regression suite)
+- [ ] **Milestone 5 — Demo Mode, Polish, Docs & Verification:**
+  - [ ] Built-in Demo Mode seeder with 4 realistic labelled `SAMPLE` failure traces & 1 sample regression test
+  - [ ] Full Playwright E2E browser check + real UI screenshot for README
+  - [ ] `README.md`, `CONTRIBUTING.md`, 3 good-first-issues prepared for GitHub
+  - [ ] Create public `alshadnjr/rewind-agent`, push clean commits after secret scans, create 3 issues
+  - [ ] Fresh-clone verification from scratch following `README.md`, fix anything broken, write `MORNING_REPORT.md`
