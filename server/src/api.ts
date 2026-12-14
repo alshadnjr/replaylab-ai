@@ -1,10 +1,17 @@
 import type { Request, Response, Router } from 'express';
 import express from 'express';
 import { z } from 'zod';
-import type { ReplayPayload } from '@rewind/shared';
+import type { AssertionRule, ChatMessage, ReplayPayload } from '@rewind/shared';
 import type { RewindConfig } from './config.js';
 import type { RewindStore } from './db.js';
 import { executeReplay, type ReplayError } from './replay.js';
+import {
+  createTestSpecFromRun,
+  exportTestSpecToDisk,
+  loadTestSpecsFromDisk,
+  removeTestSpecFromDisk,
+  runRegressionSpec,
+} from './regression.js';
 
 const ReplayBodySchema = z.object({
   fromStepIndex: z.number().int().min(0),
@@ -23,6 +30,34 @@ const ReplayBodySchema = z.object({
     .optional(),
   responseFormat: z.any().optional(),
   simulateDemoFix: z.boolean().optional(),
+});
+
+const SaveTestBodySchema = z.object({
+  runId: z.string().min(1),
+  stepIndex: z.number().int().min(0),
+  name: z.string().min(1).max(120),
+  description: z.string().max(400).default(''),
+  model: z.string().min(1),
+  messages: z.array(z.any()).min(1),
+  assertions: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        type: z.enum([
+          'status_ok',
+          'json_valid',
+          'contains_text',
+          'not_contains_text',
+          'tool_called',
+          'max_latency_ms',
+          'max_tokens',
+        ]),
+        value: z.union([z.string(), z.number()]).optional(),
+        description: z.string().optional(),
+      })
+    )
+    .min(1),
+  exportToDisk: z.boolean().default(true),
 });
 
 export function createApiRouter(store: RewindStore, config: RewindConfig): Router {
@@ -96,6 +131,105 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
       const message = err instanceof Error ? err.message : 'Replay failed';
       res.status(status).json({ error: message });
     }
+  });
+
+  router.get('/tests', (_req: Request, res: Response) => {
+    const dbTests = store.listRegressionTests();
+    const bySlug = new Map(dbTests.map((t) => [t.spec.slug, t]));
+
+    for (const diskSpec of loadTestSpecsFromDisk(config.testsDir)) {
+      if (!bySlug.has(diskSpec.slug)) {
+        store.saveRegressionTest(diskSpec);
+        bySlug.set(diskSpec.slug, { spec: diskSpec, lastResults: null });
+      }
+    }
+
+    res.json({ tests: Array.from(bySlug.values()) });
+  });
+
+  router.post('/tests', (req: Request, res: Response) => {
+    const parsed = SaveTestBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid test payload' });
+      return;
+    }
+
+    try {
+      const spec = createTestSpecFromRun(store, {
+        runId: parsed.data.runId,
+        stepIndex: parsed.data.stepIndex,
+        name: parsed.data.name,
+        description: parsed.data.description,
+        model: parsed.data.model,
+        messages: parsed.data.messages as ChatMessage[],
+        assertions: parsed.data.assertions as AssertionRule[],
+        exportToDisk: parsed.data.exportToDisk,
+      });
+
+      const saved = store.saveRegressionTest(spec);
+      const exportedPath = parsed.data.exportToDisk
+        ? exportTestSpecToDisk(config.testsDir, saved)
+        : null;
+
+      res.status(201).json({ spec: saved, exportedPath });
+    } catch (err) {
+      res.status(404).json({ error: err instanceof Error ? err.message : 'Could not save test' });
+    }
+  });
+
+  router.post('/tests/run', async (req: Request, res: Response) => {
+    const mode = req.body?.mode === 'live' ? 'live' : 'offline';
+    const upstreamKey = req.header('x-rewind-upstream-key');
+    const upstreamUrlHeader = req.header('x-rewind-upstream-url');
+    const upstreamBaseUrl =
+      upstreamUrlHeader && /^https?:\/\//i.test(upstreamUrlHeader.trim())
+        ? upstreamUrlHeader.trim()
+        : undefined;
+
+    const dbTests = store.listRegressionTests();
+    const bySlug = new Map(dbTests.map((t) => [t.spec.slug, t.spec]));
+    for (const diskSpec of loadTestSpecsFromDisk(config.testsDir)) {
+      if (!bySlug.has(diskSpec.slug)) {
+        store.saveRegressionTest(diskSpec);
+        bySlug.set(diskSpec.slug, diskSpec);
+      }
+    }
+
+    const specs = Array.from(bySlug.values());
+    const results = [];
+    let passed = 0;
+    let failed = 0;
+
+    for (const spec of specs) {
+      const r = await runRegressionSpec(spec, {
+        mode,
+        config,
+        upstreamKey: upstreamKey || undefined,
+        upstreamBaseUrl,
+      });
+      store.updateRegressionTestResult(spec.slug, r.assertions);
+      if (r.passed) passed += 1;
+      else failed += 1;
+      results.push(r);
+    }
+
+    res.json({ passed, failed, results });
+  });
+
+  router.delete('/tests/:id', (req: Request, res: Response) => {
+    const idOrSlug = String(req.params.id);
+    const existing = store
+      .listRegressionTests()
+      .find((t) => t.spec.id === idOrSlug || t.spec.slug === idOrSlug);
+    const deleted = store.deleteRegressionTest(idOrSlug);
+    if (!deleted) {
+      res.status(404).json({ error: 'Regression test not found' });
+      return;
+    }
+    if (existing) {
+      removeTestSpecFromDisk(config.testsDir, existing.spec.slug);
+    }
+    res.json({ deleted: true });
   });
 
   return router;

@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AgentRun, ReplayComparison, RunDetail } from '@rewind/shared';
+import type { AgentRun, ChatMessage, ReplayComparison, RunDetail } from '@rewind/shared';
 import { rewindApi, type RegressionTestListItem } from './api';
 import { HeaderBar } from './components/HeaderBar';
 import { RunList } from './components/RunList';
 import { RunTimeline } from './components/RunTimeline';
 import { StepInspector } from './components/StepInspector';
 import { ReplayModal } from './components/ReplayModal';
+import { SaveTestModal } from './components/SaveTestModal';
+import { TestsView } from './components/TestsView';
 
 export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -25,8 +27,14 @@ export default function App() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [runsError, setRunsError] = useState<string | null>(null);
   const [demoLoading, setDemoLoading] = useState(false);
-  const [tests] = useState<RegressionTestListItem[]>([]);
+  const [tests, setTests] = useState<RegressionTestListItem[]>([]);
+  const [loadingTests, setLoadingTests] = useState(false);
   const [replayStepIndex, setReplayStepIndex] = useState<number | null>(null);
+  const [saveTestTarget, setSaveTestTarget] = useState<{
+    stepIndex: number;
+    overrideMessages?: ChatMessage[];
+    overrideModel?: string;
+  } | null>(null);
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -63,9 +71,22 @@ export default function App() {
     }
   }, [statusFilter, sourceFilter, searchQuery]);
 
+  const fetchTests = useCallback(async () => {
+    setLoadingTests(true);
+    try {
+      const res = await rewindApi.listTests();
+      setTests(res.tests);
+    } catch {
+      // Non-fatal on initial load
+    } finally {
+      setLoadingTests(false);
+    }
+  }, []);
+
   useEffect(() => {
     void fetchRuns();
-  }, [fetchRuns]);
+    void fetchTests();
+  }, [fetchRuns, fetchTests]);
 
   useEffect(() => {
     if (!selectedRunId) {
@@ -208,17 +229,29 @@ export default function App() {
               onSelectParentRun={setSelectedRunId}
               onDeleteRun={handleDeleteRun}
               onOpenReplay={(idx) => setReplayStepIndex(idx)}
-              onOpenSaveTest={(idx) =>
-                showToast('ok', `Save-as-test builder for step ${idx + 1} coming in Milestone 4`)
-              }
+              onOpenSaveTest={(idx) => setSaveTestTarget({ stepIndex: idx })}
             />
             {detail && <StepInspector step={selectedStep} />}
           </div>
         </main>
       ) : (
-        <main className="flex flex-1 items-center justify-center p-8 text-xs text-slate-500">
-          Regression test suite UI coming in Milestone 4.
-        </main>
+        <TestsView
+          tests={tests}
+          loading={loadingTests}
+          onRunTests={async (mode, optionalKey) => {
+            const summary = await rewindApi.runTests(mode, optionalKey);
+            await fetchTests();
+            showToast(
+              summary.failed === 0 ? 'ok' : 'err',
+              `Regression run: ${summary.passed} passed, ${summary.failed} failed`
+            );
+          }}
+          onDeleteTest={async (id) => {
+            await rewindApi.deleteTest(id);
+            await fetchTests();
+            showToast('ok', `Removed test ${id}`);
+          }}
+        />
       )}
 
       {detail && replayStepIndex !== null && (
@@ -230,7 +263,30 @@ export default function App() {
           onSaveFixAsTest={(cmp) => {
             setReplayStepIndex(null);
             setSelectedRunId(cmp.replayedRun.id);
-            showToast('ok', 'Opened replayed run — test builder coming in Milestone 4');
+            setSaveTestTarget({
+              stepIndex: cmp.replayedStep.stepIndex,
+              overrideMessages: cmp.replayedStep.requestBody?.messages,
+              overrideModel: cmp.replayedRun.model,
+            });
+          }}
+        />
+      )}
+
+      {detail && saveTestTarget !== null && (
+        <SaveTestModal
+          detail={detail}
+          stepIndex={saveTestTarget.stepIndex}
+          overrideMessages={saveTestTarget.overrideMessages}
+          overrideModel={saveTestTarget.overrideModel}
+          onClose={() => setSaveTestTarget(null)}
+          onSaved={async (slug, exportedPath) => {
+            setSaveTestTarget(null);
+            await fetchTests();
+            setActiveTab('tests');
+            showToast(
+              'ok',
+              exportedPath ? `Saved & exported test ${slug}` : `Saved test ${slug}`
+            );
           }}
         />
       )}

@@ -17,11 +17,11 @@
   - [x] Safe recorded tool injection (zero live tool execution) + demo simulated replay fallback (no API key)
   - [x] UI Replay drawer + Side-by-Side Diff modal/view (text diff, tool-call diff, token/latency/status delta)
   - [x] Automated replay safety & diff tests
-- [ ] **Milestone 4 — "Save as Test", Regression CLI & GitHub Actions:**
-  - [ ] UI "Save as test" builder + test suite drawer/tab
-  - [ ] CLI (`rewind test`, `--offline` / `--live`, `--filter`, exit codes)
-  - [ ] Portable `.rewind/tests/*.rewind-test.json` test specs
-  - [ ] `.github/workflows/ci.yml` (typecheck, lint, unit/integration tests, build, offline regression suite)
+- [x] **Milestone 4 — "Save as Test", Regression CLI & GitHub Actions:**
+  - [x] UI "Save as test" builder + test suite drawer/tab
+  - [x] CLI (`rewind test`, `--offline` / `--live`, `--filter`, exit codes)
+  - [x] Portable `.rewind/tests/*.rewind-test.json` test specs
+  - [x] `.github/workflows/ci.yml` (typecheck, lint, unit/integration tests, build, offline regression suite)
 - [ ] **Milestone 5 — Demo Mode, Polish, Docs & Verification:**
   - [ ] Built-in Demo Mode seeder with 4 realistic labelled `SAMPLE` failure traces & 1 sample regression test
   - [ ] Full Playwright E2E browser check + real UI screenshot for README
