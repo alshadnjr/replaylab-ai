@@ -8,10 +8,10 @@
   - [x] OpenAI-compatible proxy (`POST /v1/chat/completions` JSON + SSE stream teeing, `GET /v1/models`)
   - [x] Run correlation (`x-rewind-run-id` + message prefix continuity)
   - [x] Proxy, streaming, redaction & error-recording automated tests
-- [ ] **Milestone 2 — Web UI (Run List & Step Timeline):**
-  - [ ] Theme system (dark & light mode persisted + toggle button & keyboard shortcut)
-  - [ ] Run list sidebar (search, status/source filters, token/latency summaries, empty/loading/error states)
-  - [ ] Step-by-step timeline inspector (prompt, system, assistant, tool calls, tool responses, HTTP/parse errors, JSON viewer, keyboard shortcuts `j/k/r/t//`)
+- [x] **Milestone 2 — Web UI (Run List & Step Timeline):**
+  - [x] Theme system (dark & light mode persisted + toggle button & keyboard shortcut)
+  - [x] Run list sidebar (search, status/source filters, token/latency summaries, empty/loading/error states)
+  - [x] Step-by-step timeline inspector (prompt, system, assistant, tool calls, tool responses, HTTP/parse errors, JSON viewer, keyboard shortcuts `j/k/r/t//`)
 - [ ] **Milestone 3 — Time-Travel Replay & Side-by-Side Diff:**
   - [ ] Replay engine (`/api/runs/:id/replay`) from step `k` with prompt/messages/model overrides
   - [ ] Safe recorded tool injection (zero live tool execution) + demo simulated replay fallback (no API key)

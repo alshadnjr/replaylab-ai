@@ -1,0 +1,214 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AgentRun, RunDetail } from '@rewind/shared';
+import { rewindApi, type RegressionTestListItem } from './api';
+import { HeaderBar } from './components/HeaderBar';
+import { RunList } from './components/RunList';
+import { RunTimeline } from './components/RunTimeline';
+import { StepInspector } from './components/StepInspector';
+
+export default function App() {
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    const saved = localStorage.getItem('rewind-theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+    return 'dark';
+  });
+  const [activeTab, setActiveTab] = useState<'runs' | 'tests'>('runs');
+  const [runs, setRuns] = useState<AgentRun[]>([]);
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<RunDetail | null>(null);
+  const [selectedStepIndex, setSelectedStepIndex] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sourceFilter, setSourceFilter] = useState('all');
+  const [loadingRuns, setLoadingRuns] = useState(true);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [runsError, setRunsError] = useState<string | null>(null);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [tests] = useState<RegressionTestListItem[]>([]);
+  const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') root.classList.add('dark');
+    else root.classList.remove('dark');
+    localStorage.setItem('rewind-theme', theme);
+  }, [theme]);
+
+  const showToast = useCallback((kind: 'ok' | 'err', text: string) => {
+    setToast({ kind, text });
+    setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const fetchRuns = useCallback(async () => {
+    setLoadingRuns(true);
+    setRunsError(null);
+    try {
+      const res = await rewindApi.listRuns({
+        status: statusFilter,
+        source: sourceFilter,
+        q: searchQuery,
+      });
+      setRuns(res.runs);
+      setSelectedRunId((prev) => {
+        if (prev && res.runs.some((r) => r.id === prev)) return prev;
+        return res.runs[0]?.id ?? null;
+      });
+    } catch (err) {
+      setRunsError(err instanceof Error ? err.message : 'Unable to reach Rewind server');
+    } finally {
+      setLoadingRuns(false);
+    }
+  }, [statusFilter, sourceFilter, searchQuery]);
+
+  useEffect(() => {
+    void fetchRuns();
+  }, [fetchRuns]);
+
+  useEffect(() => {
+    if (!selectedRunId) {
+      setDetail(null);
+      return;
+    }
+    let active = true;
+    setLoadingDetail(true);
+    rewindApi
+      .getRun(selectedRunId)
+      .then((res) => {
+        if (!active) return;
+        setDetail(res);
+        setSelectedStepIndex(Math.max(0, res.steps.length - 1));
+      })
+      .catch((err) => {
+        if (!active) return;
+        showToast('err', err instanceof Error ? err.message : 'Failed to load run timeline');
+      })
+      .finally(() => {
+        if (active) setLoadingDetail(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedRunId, showToast]);
+
+  const stepsCount = detail?.steps.length ?? 0;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT';
+
+      if (e.key === '/' && !inInput) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+      if (inInput) return;
+
+      if (e.key === 't') {
+        setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+      } else if ((e.key === 'j' || e.key === 'ArrowDown') && stepsCount > 0) {
+        e.preventDefault();
+        setSelectedStepIndex((i) => Math.min(stepsCount - 1, i + 1));
+      } else if ((e.key === 'k' || e.key === 'ArrowUp') && stepsCount > 0) {
+        e.preventDefault();
+        setSelectedStepIndex((i) => Math.max(0, i - 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [stepsCount]);
+
+  const hasDemoRuns = useMemo(() => runs.some((r) => r.source === 'demo'), [runs]);
+  const selectedStep = detail?.steps.find((s) => s.stepIndex === selectedStepIndex) ?? detail?.steps[0];
+  const proxyBaseUrl = `${window.location.protocol}//${window.location.hostname}:4100/v1`;
+
+  const handleDeleteRun = async (id: string) => {
+    try {
+      await rewindApi.deleteRun(id);
+      showToast('ok', `Deleted run ${id}`);
+      await fetchRuns();
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Delete failed');
+    }
+  };
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#0B0D11] dark:text-slate-100">
+      <HeaderBar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        testCount={tests.length}
+        hasDemoRuns={hasDemoRuns}
+        demoLoading={demoLoading}
+        onLoadDemo={() => {
+          setDemoLoading(true);
+          showToast('ok', 'Demo seeder wired in Milestone 5');
+          setDemoLoading(false);
+        }}
+        onClearDemo={() => {}}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        proxyBaseUrl={proxyBaseUrl}
+      />
+
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-4 right-4 z-50 rounded-md border px-3.5 py-2 font-mono text-xs shadow-lg ${
+            toast.kind === 'ok'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
+              : 'border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+
+      {activeTab === 'runs' ? (
+        <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <RunList
+            runs={runs}
+            selectedRunId={selectedRunId}
+            onSelectRun={setSelectedRunId}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            sourceFilter={sourceFilter}
+            onSourceFilterChange={setSourceFilter}
+            loading={loadingRuns}
+            error={runsError}
+            onRetry={fetchRuns}
+            onLoadDemo={() => showToast('ok', 'Demo seeder wired in Milestone 5')}
+            searchInputRef={searchInputRef}
+          />
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <RunTimeline
+              detail={detail}
+              loading={loadingDetail}
+              selectedStepIndex={selectedStepIndex}
+              onSelectStep={setSelectedStepIndex}
+              onSelectParentRun={setSelectedRunId}
+              onDeleteRun={handleDeleteRun}
+              onOpenReplay={(idx) =>
+                showToast('ok', `Replay drawer for step ${idx + 1} coming in Milestone 3`)
+              }
+              onOpenSaveTest={(idx) =>
+                showToast('ok', `Save-as-test builder for step ${idx + 1} coming in Milestone 4`)
+              }
+            />
+            {detail && <StepInspector step={selectedStep} />}
+          </div>
+        </main>
+      ) : (
+        <main className="flex flex-1 items-center justify-center p-8 text-xs text-slate-500">
+          Regression test suite UI coming in Milestone 4.
+        </main>
+      )}
+    </div>
+  );
+}
