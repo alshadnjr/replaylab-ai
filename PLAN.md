@@ -12,11 +12,11 @@
   - [x] Theme system (dark & light mode persisted + toggle button & keyboard shortcut)
   - [x] Run list sidebar (search, status/source filters, token/latency summaries, empty/loading/error states)
   - [x] Step-by-step timeline inspector (prompt, system, assistant, tool calls, tool responses, HTTP/parse errors, JSON viewer, keyboard shortcuts `j/k/r/t//`)
-- [ ] **Milestone 3 — Time-Travel Replay & Side-by-Side Diff:**
-  - [ ] Replay engine (`/api/runs/:id/replay`) from step `k` with prompt/messages/model overrides
-  - [ ] Safe recorded tool injection (zero live tool execution) + demo simulated replay fallback (no API key)
-  - [ ] UI Replay drawer + Side-by-Side Diff modal/view (text diff, tool-call diff, token/latency/status delta)
-  - [ ] Automated replay safety & diff tests
+- [x] **Milestone 3 — Time-Travel Replay & Side-by-Side Diff:**
+  - [x] Replay engine (`/api/runs/:id/replay`) from step `k` with prompt/messages/model overrides
+  - [x] Safe recorded tool injection (zero live tool execution) + demo simulated replay fallback (no API key)
+  - [x] UI Replay drawer + Side-by-Side Diff modal/view (text diff, tool-call diff, token/latency/status delta)
+  - [x] Automated replay safety & diff tests
 - [ ] **Milestone 4 — "Save as Test", Regression CLI & GitHub Actions:**
   - [ ] UI "Save as test" builder + test suite drawer/tab
   - [ ] CLI (`rewind test`, `--offline` / `--live`, `--filter`, exit codes)

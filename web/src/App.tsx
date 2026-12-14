@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AgentRun, RunDetail } from '@rewind/shared';
+import type { AgentRun, ReplayComparison, RunDetail } from '@rewind/shared';
 import { rewindApi, type RegressionTestListItem } from './api';
 import { HeaderBar } from './components/HeaderBar';
 import { RunList } from './components/RunList';
 import { RunTimeline } from './components/RunTimeline';
 import { StepInspector } from './components/StepInspector';
+import { ReplayModal } from './components/ReplayModal';
 
 export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -25,6 +26,7 @@ export default function App() {
   const [runsError, setRunsError] = useState<string | null>(null);
   const [demoLoading, setDemoLoading] = useState(false);
   const [tests] = useState<RegressionTestListItem[]>([]);
+  const [replayStepIndex, setReplayStepIndex] = useState<number | null>(null);
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -116,11 +118,14 @@ export default function App() {
       } else if ((e.key === 'k' || e.key === 'ArrowUp') && stepsCount > 0) {
         e.preventDefault();
         setSelectedStepIndex((i) => Math.max(0, i - 1));
+      } else if (e.key === 'r' && detail && replayStepIndex === null) {
+        e.preventDefault();
+        setReplayStepIndex(selectedStepIndex);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stepsCount]);
+  }, [stepsCount, detail, replayStepIndex, selectedStepIndex]);
 
   const hasDemoRuns = useMemo(() => runs.some((r) => r.source === 'demo'), [runs]);
   const selectedStep = detail?.steps.find((s) => s.stepIndex === selectedStepIndex) ?? detail?.steps[0];
@@ -135,6 +140,14 @@ export default function App() {
       showToast('err', err instanceof Error ? err.message : 'Delete failed');
     }
   };
+
+  const handleReplayComplete = useCallback(
+    async (comparison: ReplayComparison) => {
+      showToast('ok', `Forked replay run ${comparison.replayedRun.id}`);
+      await fetchRuns();
+    },
+    [fetchRuns, showToast]
+  );
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#0B0D11] dark:text-slate-100">
@@ -194,9 +207,7 @@ export default function App() {
               onSelectStep={setSelectedStepIndex}
               onSelectParentRun={setSelectedRunId}
               onDeleteRun={handleDeleteRun}
-              onOpenReplay={(idx) =>
-                showToast('ok', `Replay drawer for step ${idx + 1} coming in Milestone 3`)
-              }
+              onOpenReplay={(idx) => setReplayStepIndex(idx)}
               onOpenSaveTest={(idx) =>
                 showToast('ok', `Save-as-test builder for step ${idx + 1} coming in Milestone 4`)
               }
@@ -208,6 +219,20 @@ export default function App() {
         <main className="flex flex-1 items-center justify-center p-8 text-xs text-slate-500">
           Regression test suite UI coming in Milestone 4.
         </main>
+      )}
+
+      {detail && replayStepIndex !== null && (
+        <ReplayModal
+          detail={detail}
+          fromStepIndex={replayStepIndex}
+          onClose={() => setReplayStepIndex(null)}
+          onReplayComplete={handleReplayComplete}
+          onSaveFixAsTest={(cmp) => {
+            setReplayStepIndex(null);
+            setSelectedRunId(cmp.replayedRun.id);
+            showToast('ok', 'Opened replayed run — test builder coming in Milestone 4');
+          }}
+        />
       )}
     </div>
   );
