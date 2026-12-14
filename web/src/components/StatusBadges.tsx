@@ -67,7 +67,7 @@ export function StepKindBadge({ kind }: { kind: StepKind }) {
   const info = map[kind];
   return (
     <span
-      className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide ${info.cls}`}
+      className={`inline-flex items-center whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide ${info.cls}`}
     >
       {info.label}
     </span>

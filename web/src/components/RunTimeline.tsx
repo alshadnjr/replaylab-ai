@@ -135,7 +135,7 @@ export function RunTimeline({
 
         {run.source === 'demo' && (
           <div className="mt-2.5 rounded border border-amber-200 bg-amber-50 px-3 py-1.5 font-mono text-[11px] text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300">
-            SAMPLE FAILURE TRACE — Built-in educational demo trace (no API key required).
+            SAMPLE DEMO TRACE — Pre-loaded sample run for exploration (no API key required).
           </div>
         )}
 

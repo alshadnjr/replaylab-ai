@@ -22,9 +22,9 @@
   - [x] CLI (`rewind test`, `--offline` / `--live`, `--filter`, exit codes)
   - [x] Portable `.rewind/tests/*.rewind-test.json` test specs
   - [x] `.github/workflows/ci.yml` (typecheck, lint, unit/integration tests, build, offline regression suite)
-- [ ] **Milestone 5 — Demo Mode, Polish, Docs & Verification:**
-  - [ ] Built-in Demo Mode seeder with 4 realistic labelled `SAMPLE` failure traces & 1 sample regression test
-  - [ ] Full Playwright E2E browser check + real UI screenshot for README
-  - [ ] `README.md`, `CONTRIBUTING.md`, 3 good-first-issues prepared for GitHub
+- [x] **Milestone 5 — Demo Mode, Polish, Docs & Verification:**
+  - [x] Built-in Demo Mode seeder with 4 realistic labelled `SAMPLE` failure traces & 1 sample regression test
+  - [x] Full Playwright E2E browser check + real UI screenshots for README
+  - [x] `README.md`, `CONTRIBUTING.md`, 3 good-first-issues prepared for GitHub
   - [ ] Create public `alshadnjr/rewind-agent`, push clean commits after secret scans, create 3 issues
   - [ ] Fresh-clone verification from scratch following `README.md`, fix anything broken, write `MORNING_REPORT.md`

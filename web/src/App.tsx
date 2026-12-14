@@ -170,6 +170,32 @@ export default function App() {
     [fetchRuns, showToast]
   );
 
+  const handleLoadDemo = useCallback(async () => {
+    setDemoLoading(true);
+    try {
+      const res = await rewindApi.seedDemo();
+      await Promise.all([fetchRuns(), fetchTests()]);
+      showToast('ok', `Loaded ${res.seededRuns} sample failure runs (Demo Mode)`);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Failed to load demo traces');
+    } finally {
+      setDemoLoading(false);
+    }
+  }, [fetchRuns, fetchTests, showToast]);
+
+  const handleClearDemo = useCallback(async () => {
+    setDemoLoading(true);
+    try {
+      await rewindApi.clearDemo();
+      await fetchRuns();
+      showToast('ok', 'Cleared sample demo traces');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Failed to clear demo traces');
+    } finally {
+      setDemoLoading(false);
+    }
+  }, [fetchRuns, showToast]);
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#0B0D11] dark:text-slate-100">
       <HeaderBar
@@ -178,12 +204,8 @@ export default function App() {
         testCount={tests.length}
         hasDemoRuns={hasDemoRuns}
         demoLoading={demoLoading}
-        onLoadDemo={() => {
-          setDemoLoading(true);
-          showToast('ok', 'Demo seeder wired in Milestone 5');
-          setDemoLoading(false);
-        }}
-        onClearDemo={() => {}}
+        onLoadDemo={() => void handleLoadDemo()}
+        onClearDemo={() => void handleClearDemo()}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         proxyBaseUrl={proxyBaseUrl}
@@ -217,7 +239,7 @@ export default function App() {
             loading={loadingRuns}
             error={runsError}
             onRetry={fetchRuns}
-            onLoadDemo={() => showToast('ok', 'Demo seeder wired in Milestone 5')}
+            onLoadDemo={() => void handleLoadDemo()}
             searchInputRef={searchInputRef}
           />
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">

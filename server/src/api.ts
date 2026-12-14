@@ -12,6 +12,7 @@ import {
   removeTestSpecFromDisk,
   runRegressionSpec,
 } from './regression.js';
+import { seedDemoData } from './demo.js';
 
 const ReplayBodySchema = z.object({
   fromStepIndex: z.number().int().min(0),
@@ -230,6 +231,19 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
       removeTestSpecFromDisk(config.testsDir, existing.spec.slug);
     }
     res.json({ deleted: true });
+  });
+
+  router.post('/demo/seed', (_req: Request, res: Response) => {
+    const out = seedDemoData(store, {
+      testsDir: config.testsDir,
+      exportSampleTest: false,
+    });
+    res.json(out);
+  });
+
+  router.post('/demo/clear', (_req: Request, res: Response) => {
+    store.clearDemoRuns();
+    res.json({ cleared: true });
   });
 
   return router;

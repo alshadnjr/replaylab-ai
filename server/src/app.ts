@@ -8,6 +8,7 @@ import type { RewindConfig } from './config.js';
 import { RewindStore } from './db.js';
 import { createProxyRouter } from './proxy.js';
 import { createApiRouter } from './api.js';
+import { seedDemoData } from './demo.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -16,6 +17,10 @@ export function createApp(config: RewindConfig, customStore?: RewindStore): {
   store: RewindStore;
 } {
   const store = customStore ?? new RewindStore(config.dbPath);
+  if (config.demoSeed && store.listRuns().length === 0) {
+    seedDemoData(store, { testsDir: config.testsDir, exportSampleTest: false });
+  }
+
   const app = express();
 
   app.use(

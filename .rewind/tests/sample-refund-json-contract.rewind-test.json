@@ -1,0 +1,41 @@
+{
+  "id": "tst_demo_refund_json",
+  "slug": "sample-refund-json-contract",
+  "name": "[Sample] Refund Agent Strict JSON Contract",
+  "description": "Sample regression spec verifying that the fixed Refund Agent returns valid JSON with orderId ORD-9041.",
+  "sourceRunId": "demo_refund_json_fail",
+  "sourceStepIndex": 2,
+  "model": "gpt-4o-mini",
+  "requestMessages": [
+    {
+      "role": "system",
+      "content": "You are a support refund agent. Respond with STRICT valid JSON matching {orderId, eligible, refundAmountUsd, reason, currency}."
+    },
+    {
+      "role": "user",
+      "content": "Customer claims order ORD-9041 arrived damaged. Should we refund it?"
+    }
+  ],
+  "recordedToolStubs": [
+    {
+      "toolName": "lookup_order",
+      "callArguments": "{\"orderId\":\"ORD-9041\"}",
+      "output": "{\"orderId\":\"ORD-9041\",\"amountUsd\":84.5,\"deliveryStatus\":\"damaged_on_arrival\"}"
+    }
+  ],
+  "assertions": [
+    { "id": "s1", "type": "status_ok" },
+    { "id": "s2", "type": "json_valid" },
+    { "id": "s3", "type": "contains_text", "value": "ORD-9041" },
+    { "id": "s4", "type": "max_tokens", "value": 1500 }
+  ],
+  "baselineOutput": {
+    "assistantText": "{\n  \"orderId\": \"ORD-9041\",\n  \"eligible\": true,\n  \"refundAmountUsd\": 84.5,\n  \"reason\": \"Damaged item within return window\",\n  \"currency\": \"USD\"\n}",
+    "toolCalls": [],
+    "statusCode": 200,
+    "latencyMs": 390,
+    "totalTokens": 366,
+    "errorMessage": null
+  },
+  "createdAt": "2026-12-15T00:00:00.000Z"
+}
