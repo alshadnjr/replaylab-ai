@@ -5,6 +5,7 @@ import type {
   ChatMessage,
   RegressionTestSpec,
   ReplayComparison,
+  ReplaylabBundle,
   ReplayPayload,
   RunDetail,
 } from '@replaylab-ai/shared';
@@ -129,4 +130,14 @@ export const replaylabApi = {
 
   clearDemo: () =>
     requestJson<{ cleared: boolean }>('/api/demo/clear', { method: 'POST' }),
+
+  exportRun: (id: string) =>
+    requestJson<ReplaylabBundle>(`/api/runs/${encodeURIComponent(id)}/export`),
+
+  importRun: (bundle: unknown) =>
+    requestJson<RunDetail>('/api/runs/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bundle),
+    }),
 };

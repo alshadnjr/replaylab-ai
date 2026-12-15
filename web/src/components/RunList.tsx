@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   ArrowsClockwise,
   Database,
   MagnifyingGlass,
   Terminal,
+  UploadSimple,
   Warning,
 } from '@phosphor-icons/react';
-import type { AgentRun } from '@replaylab-ai/shared';
+import { MAX_REPLAYLAB_BUNDLE_BYTES, type AgentRun } from '@replaylab-ai/shared';
 import { RunSourceBadge, RunStatusBadge } from './StatusBadges';
 
 interface RunListProps {
@@ -23,6 +24,8 @@ interface RunListProps {
   error: string | null;
   onRetry: () => void;
   onLoadDemo: () => void;
+  onImportBundle: (payload: unknown) => Promise<void>;
+  onImportError: (message: string) => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
 }
 
@@ -45,8 +48,31 @@ export function RunList({
   error,
   onRetry,
   onLoadDemo,
+  onImportBundle,
+  onImportError,
   searchInputRef,
 }: RunListProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_REPLAYLAB_BUNDLE_BYTES) {
+      onImportError(
+        `Bundle "${file.name}" exceeds ${Math.round(MAX_REPLAYLAB_BUNDLE_BYTES / (1024 * 1024))} MB limit.`
+      );
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as unknown;
+      await onImportBundle(parsed);
+    } catch (err) {
+      onImportError(err instanceof Error ? err.message : 'Invalid .replaylab-bundle.json file');
+    }
+  };
+
   return (
     <aside
       aria-label="Captured agent runs"
@@ -60,19 +86,40 @@ export function RunList({
         style={{ borderColor: 'var(--rl-border)' }}
         className="space-y-2 border-b p-3"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-1">
           <h2 className="tabular-nums text-xs font-medium text-[var(--rl-muted)]">
             Runs ({runs.length})
           </h2>
-          <button
-            type="button"
-            onClick={onRetry}
-            aria-label="Refresh runs"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-[2px] px-2.5 text-xs text-[var(--rl-muted)] hover:bg-[var(--rl-hover)] hover:text-[var(--rl-ink)]"
-          >
-            <ArrowsClockwise size={12} aria-hidden="true" />
-            <span>Refresh</span>
-          </button>
+          <div className="flex items-center gap-1">
+            <input
+              ref={fileInputRef}
+              id="run-bundle-import"
+              name="runBundleImport"
+              type="file"
+              accept=".json,.replaylab-bundle.json,application/json"
+              onChange={(e) => void handleFileChange(e)}
+              className="hidden"
+              aria-label="Choose .replaylab-bundle.json file to import"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Import bundle"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-[2px] px-2.5 text-xs text-[var(--rl-muted)] hover:bg-[var(--rl-hover)] hover:text-[var(--rl-ink)]"
+            >
+              <UploadSimple size={12} aria-hidden="true" />
+              <span>Import</span>
+            </button>
+            <button
+              type="button"
+              onClick={onRetry}
+              aria-label="Refresh runs"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-[2px] px-2.5 text-xs text-[var(--rl-muted)] hover:bg-[var(--rl-hover)] hover:text-[var(--rl-ink)]"
+            >
+              <ArrowsClockwise size={12} aria-hidden="true" />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
         <div className="relative">
@@ -123,7 +170,7 @@ export function RunList({
             className="mx-0.5 h-4 border-l"
             aria-hidden="true"
           />
-          {(['all', 'proxy', 'replay', 'demo'] as const).map((src) => {
+          {(['all', 'proxy', 'replay', 'imported', 'demo'] as const).map((src) => {
             const active = sourceFilter === src;
             return (
               <button

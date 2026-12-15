@@ -254,6 +254,43 @@ export default function App() {
     }
   }, [fetchRuns, fetchTests, showToast]);
 
+  const handleExportRun = useCallback(
+    async (id: string) => {
+      try {
+        const bundle = await replaylabApi.exportRun(id);
+        const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+          type: 'application/json',
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${id}.replaylab-bundle.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('ok', `Exported ${id}.replaylab-bundle.json`);
+      } catch (err) {
+        showToast('err', err instanceof Error ? err.message : 'Export failed');
+      }
+    },
+    [showToast]
+  );
+
+  const handleImportBundle = useCallback(
+    async (payload: unknown) => {
+      try {
+        const imported = await replaylabApi.importRun(payload);
+        await fetchRuns();
+        setSelectedRunId(imported.run.id);
+        showToast('ok', `Imported trace ${imported.run.id} (${imported.steps.length} steps)`);
+      } catch (err) {
+        showToast('err', err instanceof Error ? err.message : 'Import failed');
+      }
+    },
+    [fetchRuns, showToast]
+  );
+
   return (
     <div
       style={{
@@ -329,6 +366,8 @@ export default function App() {
             error={runsError}
             onRetry={fetchRuns}
             onLoadDemo={() => void handleLoadDemo()}
+            onImportBundle={handleImportBundle}
+            onImportError={(msg) => showToast('err', msg)}
             searchInputRef={searchInputRef}
           />
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -338,6 +377,7 @@ export default function App() {
               selectedStepIndex={selectedStepIndex}
               onSelectStep={setSelectedStepIndex}
               onSelectParentRun={setSelectedRunId}
+              onExportRun={(id) => void handleExportRun(id)}
               onDeleteRun={requestDeleteRun}
               onOpenReplay={(idx) => setReplayStepIndex(idx)}
               onOpenSaveTest={(idx) => setSaveTestTarget({ stepIndex: idx })}
