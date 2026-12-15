@@ -1,5 +1,9 @@
 # Replaylab AI (`replaylab-ai`)
 
+[![Replaylab AI CI](https://github.com/alshadnjr/replaylab-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/alshadnjr/replaylab-ai/actions/workflows/ci.yml)
+
+![Replaylab AI Demo](docs/demo.gif)
+
 **Turn a failed agent run into a CI test.**
 
 Replaylab sits between your AI agent and OpenAI-compatible endpoints on `127.0.0.1` via a one-line `baseURL` swap. It records every LLM turn, SSE chunk, tool call, latency metric, token breakdown, and stream error in local SQLite, lets you fork from any step to test fixes using **recorded tool outputs** (never executing live tools during replay), and exports failing trajectories into deterministic CLI and CI regression specs.
@@ -24,7 +28,7 @@ Notice on naming: `github.com/ReplayLab` already exists on GitHub, so this proje
 Requires **Node.js `>= 22.5.0`** (uses built-in `node:sqlite`, so no Docker, Postgres, ClickHouse, or native C++ compiler is needed).
 
 ```bash
-git clone https://github.com/alshadnjr/rewind-agent.git replaylab-ai
+git clone https://github.com/alshadnjr/replaylab-ai.git replaylab-ai
 cd replaylab-ai
 npm install
 npm run dev

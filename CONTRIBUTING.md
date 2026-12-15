@@ -7,7 +7,7 @@ Thanks for helping improve **Replaylab AI**, the local-first debugger that turns
 Requires **Node.js >= 22.5.0** (uses built-in `node:sqlite`, with no native C++ compilation or Docker required).
 
 ```bash
-git clone https://github.com/alshadnjr/rewind-agent.git replaylab-ai
+git clone https://github.com/alshadnjr/replaylab-ai.git replaylab-ai
 cd replaylab-ai
 npm install
 cp .env.example .env
@@ -38,4 +38,4 @@ npm run build
 
 ## Reporting Bugs
 
-Check [GitHub Issues](https://github.com/alshadnjr/rewind-agent/issues). Include reproduction steps, `node -v`, and sanitized trace JSON where possible.
+Check [GitHub Issues](https://github.com/alshadnjr/replaylab-ai/issues). Include reproduction steps, `node -v`, and sanitized trace JSON where possible.

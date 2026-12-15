@@ -2,6 +2,14 @@
   "name": "@replaylab-ai/shared",
   "version": "0.1.0",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alshadnjr/replaylab-ai.git"
+  },
+  "homepage": "https://github.com/alshadnjr/replaylab-ai#readme",
+  "bugs": {
+    "url": "https://github.com/alshadnjr/replaylab-ai/issues"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

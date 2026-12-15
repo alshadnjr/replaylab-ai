@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alshadnjr/replaylab-ai.git"
+  },
+  "homepage": "https://github.com/alshadnjr/replaylab-ai#readme",
+  "bugs": {
+    "url": "https://github.com/alshadnjr/replaylab-ai/issues"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
