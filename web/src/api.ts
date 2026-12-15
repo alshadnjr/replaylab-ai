@@ -5,9 +5,10 @@ import type {
   ChatMessage,
   RegressionTestSpec,
   ReplayComparison,
+  ReplaylabBundle,
   ReplayPayload,
   RunDetail,
-} from '@rewind/shared';
+} from '@replaylab-ai/shared';
 
 export interface HealthResponse {
   status: string;
@@ -15,6 +16,7 @@ export interface HealthResponse {
   port: number;
   upstreamConfigured: boolean;
   upstreamBaseUrl: string;
+  serverless?: boolean;
 }
 
 export interface RegressionTestListItem {
@@ -42,7 +44,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return parsed as T;
 }
 
-export const rewindApi = {
+export const replaylabApi = {
   getHealth: () => requestJson<HealthResponse>('/api/health'),
 
   listRuns: (params?: { status?: string; source?: string; q?: string }) => {
@@ -71,7 +73,7 @@ export const rewindApi = {
       headers: {
         'Content-Type': 'application/json',
         ...(optionalUpstreamKey?.trim()
-          ? { 'x-rewind-upstream-key': optionalUpstreamKey.trim() }
+          ? { 'x-replaylab-upstream-key': optionalUpstreamKey.trim() }
           : {}),
       },
       body: JSON.stringify(payload),
@@ -110,7 +112,7 @@ export const rewindApi = {
       headers: {
         'Content-Type': 'application/json',
         ...(optionalUpstreamKey?.trim()
-          ? { 'x-rewind-upstream-key': optionalUpstreamKey.trim() }
+          ? { 'x-replaylab-upstream-key': optionalUpstreamKey.trim() }
           : {}),
       },
       body: JSON.stringify({ mode }),
@@ -128,4 +130,14 @@ export const rewindApi = {
 
   clearDemo: () =>
     requestJson<{ cleared: boolean }>('/api/demo/clear', { method: 'POST' }),
+
+  exportRun: (id: string) =>
+    requestJson<ReplaylabBundle>(`/api/runs/${encodeURIComponent(id)}/export`),
+
+  importRun: (bundle: unknown) =>
+    requestJson<RunDetail>('/api/runs/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bundle),
+    }),
 };

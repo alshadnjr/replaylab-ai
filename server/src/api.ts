@@ -1,9 +1,23 @@
 import type { Request, Response, Router } from 'express';
 import express from 'express';
 import { z } from 'zod';
-import type { AssertionRule, ChatMessage, ReplayPayload } from '@rewind/shared';
-import type { RewindConfig } from './config.js';
-import type { RewindStore } from './db.js';
+import {
+  MAX_REPLAYLAB_BUNDLE_BYTES,
+  normalizeApiKeyInput,
+  normalizeModelName,
+  normalizeSearchQuery,
+  type AssertionRule,
+  type ChatMessage,
+  type ReplayPayload,
+} from '@replaylab-ai/shared';
+import type { ReplaylabConfig } from './config.js';
+import type { ReplaylabStore } from './db.js';
+import {
+  BundleValidationError,
+  buildExportBundle,
+  importUntrustedBundle,
+  sanitizeBundleFilename,
+} from './bundle.js';
 import { executeReplay, type ReplayError } from './replay.js';
 import {
   createTestSpecFromRun,
@@ -13,6 +27,14 @@ import {
   runRegressionSpec,
 } from './regression.js';
 import { seedDemoData } from './demo.js';
+
+const ToolStubOverrideSchema = z
+  .object({
+    toolName: z.string().trim().min(1).max(160),
+    output: z.string().max(200_000),
+    preset: z.enum(['custom', 'timeout', 'rate_limit', 'malformed_payload']).optional(),
+  })
+  .strict();
 
 const ReplayBodySchema = z.object({
   fromStepIndex: z.number().int().min(0),
@@ -31,6 +53,7 @@ const ReplayBodySchema = z.object({
     .optional(),
   responseFormat: z.any().optional(),
   simulateDemoFix: z.boolean().optional(),
+  toolStubOverrides: z.array(ToolStubOverrideSchema).max(32).optional(),
 });
 
 const SaveTestBodySchema = z.object({
@@ -61,7 +84,7 @@ const SaveTestBodySchema = z.object({
   exportToDisk: z.boolean().default(true),
 });
 
-export function createApiRouter(store: RewindStore, config: RewindConfig): Router {
+export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig): Router {
   const router = express.Router();
 
   router.get('/health', (_req: Request, res: Response) => {
@@ -71,16 +94,56 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
       port: config.port,
       upstreamConfigured: Boolean(config.upstreamApiKey),
       upstreamBaseUrl: config.upstreamBaseUrl,
+      serverless: Boolean(config.serverless),
     });
   });
 
   router.get('/runs', (req: Request, res: Response) => {
     const runs = store.listRuns({
-      status: typeof req.query.status === 'string' ? req.query.status : undefined,
-      source: typeof req.query.source === 'string' ? req.query.source : undefined,
-      q: typeof req.query.q === 'string' ? req.query.q : undefined,
+      status: typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : undefined,
+      source: typeof req.query.source === 'string' ? req.query.source.trim().toLowerCase() : undefined,
+      q: typeof req.query.q === 'string' ? normalizeSearchQuery(req.query.q) : undefined,
     });
     res.json({ runs });
+  });
+
+  router.post('/runs/import', (req: Request, res: Response) => {
+    const contentLengthHeader = req.header('content-length');
+    if (contentLengthHeader) {
+      const declaredBytes = Number(contentLengthHeader);
+      if (Number.isFinite(declaredBytes) && declaredBytes > MAX_REPLAYLAB_BUNDLE_BYTES) {
+        res.status(413).json({
+          error: `Bundle exceeds maximum allowed size (${MAX_REPLAYLAB_BUNDLE_BYTES} bytes)`,
+        });
+        return;
+      }
+    }
+
+    try {
+      const imported = importUntrustedBundle(store, req.body);
+      res.status(201).json(imported);
+    } catch (err) {
+      if (err instanceof BundleValidationError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Invalid bundle payload',
+      });
+    }
+  });
+
+  router.get('/runs/:id/export', (req: Request, res: Response) => {
+    const detail = store.getRunDetail(String(req.params.id));
+    if (!detail) {
+      res.status(404).json({ error: 'Run not found' });
+      return;
+    }
+    const bundle = buildExportBundle(detail);
+    const filename = sanitizeBundleFilename(detail.run.id);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.json(bundle);
   });
 
   router.get('/runs/:id', (req: Request, res: Response) => {
@@ -108,8 +171,11 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
       return;
     }
 
-    const upstreamKey = req.header('x-rewind-upstream-key');
-    const upstreamUrlHeader = req.header('x-rewind-upstream-url');
+    const upstreamKey = normalizeApiKeyInput(
+      req.header('x-replaylab-upstream-key') || req.header('x-rewind-upstream-key')
+    );
+    const upstreamUrlHeader =
+      req.header('x-replaylab-upstream-url') || req.header('x-rewind-upstream-url');
     const upstreamBaseUrl =
       upstreamUrlHeader && /^https?:\/\//i.test(upstreamUrlHeader.trim())
         ? upstreamUrlHeader.trim()
@@ -138,7 +204,11 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
     const dbTests = store.listRegressionTests();
     const bySlug = new Map(dbTests.map((t) => [t.spec.slug, t]));
 
-    for (const diskSpec of loadTestSpecsFromDisk(config.testsDir)) {
+    for (const diskSpec of loadTestSpecsFromDisk(
+      config.testsDir,
+      config.bundledTestsDir,
+      config.legacyTestsDir
+    )) {
       if (!bySlug.has(diskSpec.slug)) {
         store.saveRegressionTest(diskSpec);
         bySlug.set(diskSpec.slug, { spec: diskSpec, lastResults: null });
@@ -159,9 +229,9 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
       const spec = createTestSpecFromRun(store, {
         runId: parsed.data.runId,
         stepIndex: parsed.data.stepIndex,
-        name: parsed.data.name,
-        description: parsed.data.description,
-        model: parsed.data.model,
+        name: parsed.data.name.trim(),
+        description: parsed.data.description.trim(),
+        model: normalizeModelName(parsed.data.model, 'gpt-4o-mini'),
         messages: parsed.data.messages as ChatMessage[],
         assertions: parsed.data.assertions as AssertionRule[],
         exportToDisk: parsed.data.exportToDisk,
@@ -180,8 +250,11 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
 
   router.post('/tests/run', async (req: Request, res: Response) => {
     const mode = req.body?.mode === 'live' ? 'live' : 'offline';
-    const upstreamKey = req.header('x-rewind-upstream-key');
-    const upstreamUrlHeader = req.header('x-rewind-upstream-url');
+    const upstreamKey = normalizeApiKeyInput(
+      req.header('x-replaylab-upstream-key') || req.header('x-rewind-upstream-key')
+    );
+    const upstreamUrlHeader =
+      req.header('x-replaylab-upstream-url') || req.header('x-rewind-upstream-url');
     const upstreamBaseUrl =
       upstreamUrlHeader && /^https?:\/\//i.test(upstreamUrlHeader.trim())
         ? upstreamUrlHeader.trim()
@@ -189,7 +262,11 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
 
     const dbTests = store.listRegressionTests();
     const bySlug = new Map(dbTests.map((t) => [t.spec.slug, t.spec]));
-    for (const diskSpec of loadTestSpecsFromDisk(config.testsDir)) {
+    for (const diskSpec of loadTestSpecsFromDisk(
+      config.testsDir,
+      config.bundledTestsDir,
+      config.legacyTestsDir
+    )) {
       if (!bySlug.has(diskSpec.slug)) {
         store.saveRegressionTest(diskSpec);
         bySlug.set(diskSpec.slug, diskSpec);
@@ -228,7 +305,12 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
       return;
     }
     if (existing) {
-      removeTestSpecFromDisk(config.testsDir, existing.spec.slug);
+      removeTestSpecFromDisk(
+        config.testsDir,
+        existing.spec.slug,
+        config.bundledTestsDir,
+        config.legacyTestsDir
+      );
     }
     res.json({ deleted: true });
   });

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
-import { RewindStore } from '../src/db.js';
+import { ReplaylabStore } from '../src/db.js';
 import { createApp } from '../src/app.js';
-import type { RewindConfig } from '../src/config.js';
+import type { ReplaylabConfig } from '../src/config.js';
 
 function startServer(
   handler: http.RequestListener
@@ -83,12 +83,13 @@ test('Replay forks from step k, injects recorded tools without calling real tool
     );
   });
 
-  const store = new RewindStore(':memory:');
-  const config: RewindConfig = {
+  const store = new ReplaylabStore(':memory:');
+  const config: ReplaylabConfig = {
     host: '127.0.0.1',
     port: 0,
     dbPath: ':memory:',
-    testsDir: '/tmp/rewind-replay-tests',
+    testsDir: '/tmp/replaylab-replay-tests',
+    legacyTestsDir: '/tmp/replaylab-legacy-unused',
     upstreamBaseUrl: `${upstream.url}/v1`,
     upstreamApiKey: '',
     demoSeed: false,
@@ -188,8 +189,8 @@ test('Replay forks from step k, injects recorded tools without calling real tool
     const tempKey = 'sk-proj-TempReplaySecretKeyCheck998877';
 
     // 1. Live replay without key and without test override when source is proxy returns clean 400
-    const missingKeyConfig: RewindConfig = { ...config, upstreamBaseUrl: 'https://api.openai.com/v1' };
-    const missingStore = new RewindStore(':memory:');
+    const missingKeyConfig: ReplaylabConfig = { ...config, upstreamBaseUrl: 'https://api.openai.com/v1' };
+    const missingStore = new ReplaylabStore(':memory:');
     missingStore.createRun({ id: 'run_no_key', name: 'No Key', source: 'proxy', model: 'gpt-4o-mini' });
     missingStore.appendStep({
       runId: 'run_no_key',
@@ -229,7 +230,7 @@ test('Replay forks from step k, injects recorded tools without calling real tool
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-rewind-upstream-key': tempKey,
+        'x-replaylab-upstream-key': tempKey,
       },
       body: JSON.stringify({
         fromStepIndex: 0,

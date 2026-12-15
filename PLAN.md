@@ -1,30 +1,22 @@
-# Rewind Build Plan (`PLAN.md`)
+# Replaylab AI Build & Redesign Plan (`PLAN.md`)
 
-- [x] **Step 1 — Research (`RESEARCH.md`):** Study 5 licensed open-source tracing/replay/eval repos (`langfuse`, `promptfoo`, `helicone`, `opik`, `openllmetry`), check licenses & open issues, define Rewind's gap.
-- [x] **Step 2 — Architecture & Plan (`DECISIONS.md`, `PLAN.md`):** Workspace layout (`shared`, `server`, `web`), MIT license, `.env.example`, `.gitignore`, TypeScript + `node:sqlite` foundation.
-- [x] **Milestone 1 — OpenAI Proxy + SQLite + Security:**
-  - [x] Shared types, diff utility, assertion evaluator, secret redactor (`shared/`)
-  - [x] SQLite schema & queries (`runs`, `steps`, `regression_tests`, WAL mode)
-  - [x] OpenAI-compatible proxy (`POST /v1/chat/completions` JSON + SSE stream teeing, `GET /v1/models`)
-  - [x] Run correlation (`x-rewind-run-id` + message prefix continuity)
-  - [x] Proxy, streaming, redaction & error-recording automated tests
-- [x] **Milestone 2 — Web UI (Run List & Step Timeline):**
-  - [x] Theme system (dark & light mode persisted + toggle button & keyboard shortcut)
-  - [x] Run list sidebar (search, status/source filters, token/latency summaries, empty/loading/error states)
-  - [x] Step-by-step timeline inspector (prompt, system, assistant, tool calls, tool responses, HTTP/parse errors, JSON viewer, keyboard shortcuts `j/k/r/t//`)
-- [x] **Milestone 3 — Time-Travel Replay & Side-by-Side Diff:**
-  - [x] Replay engine (`/api/runs/:id/replay`) from step `k` with prompt/messages/model overrides
-  - [x] Safe recorded tool injection (zero live tool execution) + demo simulated replay fallback (no API key)
-  - [x] UI Replay drawer + Side-by-Side Diff modal/view (text diff, tool-call diff, token/latency/status delta)
-  - [x] Automated replay safety & diff tests
-- [x] **Milestone 4 — "Save as Test", Regression CLI & GitHub Actions:**
-  - [x] UI "Save as test" builder + test suite drawer/tab
-  - [x] CLI (`rewind test`, `--offline` / `--live`, `--filter`, exit codes)
-  - [x] Portable `.rewind/tests/*.rewind-test.json` test specs
-  - [x] `.github/workflows/ci.yml` (typecheck, lint, unit/integration tests, build, offline regression suite)
-- [x] **Milestone 5 — Demo Mode, Polish, Docs & Verification:**
-  - [x] Built-in Demo Mode seeder with 4 realistic labelled `SAMPLE` failure traces & 1 sample regression test
-  - [x] Full Playwright E2E browser check + real UI screenshots for README
-  - [x] `README.md`, `CONTRIBUTING.md`, 3 good-first-issues prepared for GitHub
-  - [ ] Create public `alshadnjr/rewind-agent`, push clean commits after secret scans, create 3 issues
-  - [ ] Fresh-clone verification from scratch following `README.md`, fix anything broken, write `MORNING_REPORT.md`
+- [x] **Milestone 0 - Initial Architecture (`rewind-agent` baseline on `main`):**
+  - [x] Research open-source tools, architecture decisions, MIT license, workspace setup (`shared`, `server`, `web`)
+  - [x] OpenAI-compatible proxy (`POST /v1/chat/completions`, SSE streaming tee, `GET /v1/models`), SQLite WAL persistence, header/token redaction
+  - [x] Safe Step-k Replay engine (recorded tool stub injection, LCS side-by-side & line diffs)
+  - [x] Save as Test builder, CLI runner (`--offline`, `--live`), `.github/workflows/ci.yml`, labelled sample failure traces
+- [x] **Milestone 1 - Branch `redesign` & Replaylab Rename (`replaylab-ai`):**
+  - [x] Verify npm and GitHub name availability (`replaylab` organization taken on GitHub -> adopt `replaylab-ai` for packages/CLI/docs and `Replaylab` in UI)
+  - [x] Rename `@replaylab-ai/*` packages, APIs, `.replaylab/tests/`, env vars, headers, and CI while preserving backwards compatibility for `./data/rewind.db`, `.rewind/tests/`, `x-rewind-*`, `REWIND_*`, and `rewind-theme`
+  - [x] Install project-local skills in `.agents/skills/` and document architecture tokens in `DESIGN.md`
+- [x] **Milestone 2 - Redesigned UI & Editorial System:**
+  - [x] Replace Lucide icons with `@phosphor-icons/react`
+  - [x] Implement Off-White (`#F6F5F1`) and Charcoal (`#141518`) themes, steel-blue accent (`#275799` / `#5C8EE0`), IBM Plex Sans/Mono, `2px`-`4px` sharp corners, static skeletons
+  - [x] Overview page leading with `"Turn a failed agent run into a CI test."` and honest comparison table (`ReplayOS`, `agentrr`, `Langfuse`, `promptfoo`)
+  - [x] Traces workspace (`RunList`, `RunTimeline` with `Turn into CI Test`, `StepInspector`), `ReplayModal`, `SaveTestModal`, `TestsView`, and draft `Privacy` / `Terms` pages (`LegalView`)
+- [x] **Milestone 3 - Documentation Refresh:**
+  - [x] Update `README.md`, `RESEARCH.md`, `CONTRIBUTING.md`, `DECISIONS.md`, `PLAN.md` without em dashes or unverified claims
+- [x] **Milestone 4 - End-to-End Verification, Visual Audit & Report (`redesign` branch):**
+  - [x] Expand automated tests for full flow (`record -> view -> replay -> save as test -> run test` without executing live tools)
+  - [x] Run Playwright visual/DOM audit at `1440x900` and `390x844` in both Off-White and Charcoal themes across every page/modal
+  - [x] Secret scan, fresh screenshot capture in `docs/`, push `redesign` branch only (do NOT merge into `main`), write `REPORT.md`

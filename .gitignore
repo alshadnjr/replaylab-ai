@@ -13,3 +13,6 @@ data
 .DS_Store
 coverage
 *.log
+.agents/
+.vercel
+.env*

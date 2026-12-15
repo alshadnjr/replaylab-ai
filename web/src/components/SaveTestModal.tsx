@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { FlaskConical, Plus, Trash2, X } from 'lucide-react';
-import type { AssertionRule, AssertionType, ChatMessage, RunDetail } from '@rewind/shared';
-import { rewindApi } from '../api';
+import { Flask, Plus, Trash, X } from '@phosphor-icons/react';
+import type { AssertionRule, AssertionType, ChatMessage, RunDetail } from '@replaylab-ai/shared';
+import { normalizeBoundedNumber, normalizeModelName } from '@replaylab-ai/shared';
+import { replaylabApi } from '../api';
 
 interface SaveTestModalProps {
   detail: RunDetail;
   stepIndex: number;
+  overrideRunId?: string;
+  overrideRunName?: string;
   overrideMessages?: ChatMessage[];
   overrideModel?: string;
   onClose: () => void;
@@ -25,21 +28,25 @@ const ASSERTION_OPTIONS: Array<{ type: AssertionType; label: string; needsValue:
 export function SaveTestModal({
   detail,
   stepIndex,
+  overrideRunId,
+  overrideRunName,
   overrideMessages,
   overrideModel,
   onClose,
   onSaved,
 }: SaveTestModalProps) {
+  const targetRunId = overrideRunId || detail.run.id;
+  const targetRunName = overrideRunName || detail.run.name;
   const anchorStep =
     detail.steps[stepIndex]?.kind === 'tool_stub'
       ? detail.steps.slice(stepIndex + 1).find((s) => s.kind !== 'tool_stub') ||
-        [...detail.steps.slice(0, stepIndex)].reverse().find((s) => s.kind !== 'tool_stub') ||
-        detail.steps[stepIndex]
+      [...detail.steps.slice(0, stepIndex)].reverse().find((s) => s.kind !== 'tool_stub') ||
+      detail.steps[stepIndex]
       : detail.steps[stepIndex];
 
-  const [name, setName] = useState(`${detail.run.name.replace(/\s*\[Replay.*\]/, '')} Regression`);
+  const [name, setName] = useState(`${targetRunName.replace(/\s*\[Replay.*\]/, '')} Regression`);
   const [description, setDescription] = useState(
-    `Regression check generated from ${detail.run.id} (step ${stepIndex + 1})`
+    `CI regression check generated from ${targetRunId} (step ${stepIndex + 1})`
   );
   const [exportToDisk, setExportToDisk] = useState(true);
   const [assertions, setAssertions] = useState<AssertionRule[]>([
@@ -83,22 +90,29 @@ export function SaveTestModal({
     try {
       const messages =
         overrideMessages ||
-        anchorStep?.requestBody?.messages || [
-          { role: 'user', content: detail.run.name },
-        ];
-      const res = await rewindApi.saveAsTest({
-        runId: detail.run.id,
+        anchorStep?.requestBody?.messages || [{ role: 'user', content: detail.run.name }];
+      const cleanedAssertions = assertions.map((rule) => {
+        if (rule.type === 'max_latency_ms' || rule.type === 'max_tokens') {
+          return {
+            ...rule,
+            value: normalizeBoundedNumber(rule.value, { min: 1, integer: true }) ?? 2000,
+          };
+        }
+        return typeof rule.value === 'string' ? { ...rule, value: rule.value.trim() } : rule;
+      });
+      const res = await replaylabApi.saveAsTest({
+        runId: targetRunId,
         stepIndex,
-        name,
-        description,
-        model: overrideModel || anchorStep?.model || detail.run.model,
+        name: name.trim(),
+        description: description.trim(),
+        model: normalizeModelName(overrideModel || anchorStep?.model, detail.run.model),
         messages,
-        assertions,
+        assertions: cleanedAssertions,
         exportToDisk,
       });
       onSaved(res.spec.slug, res.exportedPath);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save regression test');
+      setError(err instanceof Error ? err.message : 'Failed to save CI regression test');
     } finally {
       setSaving(false);
     }
@@ -106,70 +120,97 @@ export function SaveTestModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      style={{ backgroundColor: 'rgba(20, 21, 24, 0.72)' }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="save-test-title"
     >
       <form
         onSubmit={handleSave}
-        className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#10131A]"
+        style={{
+          borderColor: 'var(--rl-border-strong)',
+          backgroundColor: 'var(--rl-elevated)',
+          color: 'var(--rl-ink)',
+        }}
+        className="rl-panel-enter flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[4px] border"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+        <div
+          style={{ borderColor: 'var(--rl-border)' }}
+          className="flex items-center justify-between border-b px-5 py-3"
+        >
           <div className="flex items-center gap-2">
-            <FlaskConical size={16} className="text-teal-600 dark:text-teal-400" />
-            <h2
-              id="save-test-title"
-              className="text-sm font-semibold text-slate-900 dark:text-slate-100"
-            >
-              Save Trace as Regression Test
+            <Flask size={15} style={{ color: 'var(--rl-accent)' }} aria-hidden="true" />
+            <h2 id="save-test-title" style={{ color: 'var(--rl-ink)' }} className="text-sm font-semibold">
+              Turn Run into CI Regression Test
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close save test dialog"
-            className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            style={{ color: 'var(--rl-muted)' }}
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px]"
           >
-            <X size={16} />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
         <div className="space-y-4 overflow-y-auto p-5">
-          <label className="block">
-            <span className="mb-1 block font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+          <label htmlFor="save-test-name" className="block">
+            <span style={{ color: 'var(--rl-muted)' }} className="mb-1 block text-xs font-medium">
               Test Name
             </span>
             <input
+              id="save-test-name"
+              name="testName"
               required
+              autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0D11] dark:text-slate-100"
+              style={{
+                borderColor: 'var(--rl-border)',
+                backgroundColor: 'var(--rl-bg)',
+                color: 'var(--rl-ink)',
+              }}
+              className="min-h-[44px] w-full rounded-[3px] border px-3 py-2 text-xs"
             />
           </label>
 
-          <label className="block">
-            <span className="mb-1 block font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+          <label htmlFor="save-test-description" className="block">
+            <span style={{ color: 'var(--rl-muted)' }} className="mb-1 block text-xs font-medium">
               Description
             </span>
             <input
+              id="save-test-description"
+              name="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0D11] dark:text-slate-100"
+              style={{
+                borderColor: 'var(--rl-border)',
+                backgroundColor: 'var(--rl-bg)',
+                color: 'var(--rl-ink)',
+              }}
+              className="min-h-[44px] w-full rounded-[3px] border px-3 py-2 text-xs"
             />
           </label>
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <span className="font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+              <span style={{ color: 'var(--rl-muted)' }} className="text-xs font-medium">
                 Assertions ({assertions.length})
               </span>
               <button
                 type="button"
                 onClick={addRule}
-                className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                style={{
+                  borderColor: 'var(--rl-border-strong)',
+                  backgroundColor: 'var(--rl-surface)',
+                  color: 'var(--rl-ink)',
+                }}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-[3px] border px-3 text-[11px] font-medium"
               >
-                <Plus size={12} />
+                <Plus size={12} aria-hidden="true" />
                 <span>Add Assertion</span>
               </button>
             </div>
@@ -180,9 +221,15 @@ export function SaveTestModal({
                 return (
                   <div
                     key={rule.id}
-                    className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-[#0B0D11]"
+                    style={{
+                      borderColor: 'var(--rl-border)',
+                      backgroundColor: 'var(--rl-surface)',
+                    }}
+                    className="flex flex-wrap items-center gap-2 rounded-[3px] border p-2"
                   >
                     <select
+                      id={`assertion-type-${rule.id}`}
+                      name={`assertionType-${rule.id}`}
                       value={rule.type}
                       onChange={(e) =>
                         updateRule(rule.id, {
@@ -191,12 +238,17 @@ export function SaveTestModal({
                             e.target.value === 'max_latency_ms'
                               ? 5000
                               : e.target.value === 'max_tokens'
-                              ? 2000
-                              : '',
+                                ? 2000
+                                : '',
                         })
                       }
                       aria-label="Assertion rule type"
-                      className="rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-[#131720] dark:text-slate-100"
+                      style={{
+                        borderColor: 'var(--rl-border)',
+                        backgroundColor: 'var(--rl-elevated)',
+                        color: 'var(--rl-ink)',
+                      }}
+                      className="min-h-[44px] rounded-[2px] border px-2.5 py-1.5 font-mono text-xs"
                     >
                       {ASSERTION_OPTIONS.map((opt) => (
                         <option key={opt.type} value={opt.type}>
@@ -207,6 +259,8 @@ export function SaveTestModal({
 
                     {meta?.needsValue && (
                       <input
+                        id={`assertion-val-${rule.id}`}
+                        name={`assertionValue-${rule.id}`}
                         value={rule.value ?? ''}
                         onChange={(e) =>
                           updateRule(rule.id, {
@@ -216,9 +270,14 @@ export function SaveTestModal({
                                 : e.target.value,
                           })
                         }
-                        placeholder="Expected value..."
+                        placeholder="Expected value"
                         aria-label="Expected assertion value"
-                        className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-[#131720] dark:text-slate-100"
+                        style={{
+                          borderColor: 'var(--rl-border)',
+                          backgroundColor: 'var(--rl-elevated)',
+                          color: 'var(--rl-ink)',
+                        }}
+                        className="min-h-[44px] min-w-0 flex-1 rounded-[2px] border px-2.5 py-1.5 font-mono text-xs"
                       />
                     )}
 
@@ -227,9 +286,10 @@ export function SaveTestModal({
                         type="button"
                         onClick={() => removeRule(rule.id)}
                         aria-label="Remove assertion"
-                        className="rounded p-1 text-slate-400 hover:text-rose-500"
+                        style={{ color: 'var(--rl-muted)' }}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px]"
                       >
-                        <Trash2 size={13} />
+                        <Trash size={13} aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -238,43 +298,74 @@ export function SaveTestModal({
             </div>
           </div>
 
-          <label className="flex items-start gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 dark:border-slate-800 dark:bg-[#0B0D11] dark:text-slate-300">
+          <label
+            htmlFor="save-test-export"
+            style={{
+              borderColor: 'var(--rl-border)',
+              backgroundColor: 'var(--rl-surface)',
+              color: 'var(--rl-ink)',
+            }}
+            className="flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-[3px] border p-3 text-xs"
+          >
             <input
+              id="save-test-export"
+              name="exportToDisk"
               type="checkbox"
               checked={exportToDisk}
               onChange={(e) => setExportToDisk(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+              style={{ accentColor: 'var(--rl-accent)' }}
+              className="mt-0.5 h-5 w-5 shrink-0"
             />
             <span>
-              Export redacted test file to{' '}
-              <code className="font-mono text-[11px] text-teal-600 dark:text-teal-400">
-                .rewind/tests/*.rewind-test.json
+              Export redacted test spec to{' '}
+              <code style={{ color: 'var(--rl-accent)' }} className="font-mono text-[11px]">
+                .replaylab/tests/*.replaylab-test.json
               </code>{' '}
-              so CLI (`npx rewind test`) and GitHub Actions CI run it automatically.
+              so CLI (<code>npx replaylab-ai test</code>) and GitHub Actions CI run it
+              automatically.
             </span>
           </label>
 
           {error && (
-            <div className="rounded border border-rose-200 bg-rose-50 px-3 py-2 font-mono text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
+            <div
+              style={{
+                borderColor: 'var(--rl-err)',
+                backgroundColor: 'var(--rl-err-soft)',
+                color: 'var(--rl-err)',
+              }}
+              className="rounded-[2px] border px-3 py-2 font-mono text-xs"
+            >
               {error}
             </div>
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3 dark:border-slate-800">
+        <div
+          style={{ borderColor: 'var(--rl-border)' }}
+          className="flex items-center justify-end gap-2 border-t px-5 py-3"
+        >
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+            style={{
+              borderColor: 'var(--rl-border-strong)',
+              backgroundColor: 'var(--rl-surface)',
+              color: 'var(--rl-ink)',
+            }}
+            className="min-h-[44px] min-w-[44px] rounded-[3px] border px-4 py-2 text-xs font-medium"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="rounded-md bg-teal-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-50"
+            style={{
+              backgroundColor: 'var(--rl-accent)',
+              color: 'var(--rl-accent-ink)',
+            }}
+            className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium disabled:opacity-50"
           >
-            {saving ? 'Saving...' : 'Save Regression Test'}
+            {saving ? 'Saving...' : 'Save CI Regression Test'}
           </button>
         </div>
       </form>

@@ -1,15 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowCounterClockwise,
   ArrowRight,
-  FlaskConical,
-  KeyRound,
+  CaretDown,
+  CaretRight,
+  Flask,
+  Key,
   Play,
-  ShieldAlert,
+  Warning,
   Wrench,
   X,
-} from 'lucide-react';
-import type { ChatMessage, ReplayComparison, RunDetail } from '@rewind/shared';
-import { rewindApi } from '../api';
+} from '@phosphor-icons/react';
+import type {
+  ChatMessage,
+  ReplayComparison,
+  RunDetail,
+  ToolStubOverride,
+  ToolStubPreset,
+} from '@replaylab-ai/shared';
+import {
+  TOOL_STUB_PRESETS,
+  normalizeApiKeyInput,
+  normalizeBoundedNumber,
+  normalizeModelName,
+} from '@replaylab-ai/shared';
+import { replaylabApi } from '../api';
 import { RunStatusBadge } from './StatusBadges';
 
 interface ReplayModalProps {
@@ -21,6 +36,61 @@ interface ReplayModalProps {
 }
 
 const COMMON_MODELS = ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1', 'o4-mini'];
+
+interface EditableToolStub {
+  toolName: string;
+  originalOutput: string;
+  output: string;
+  preset: ToolStubPreset;
+}
+
+function collectInitialStubs(detail: RunDetail): EditableToolStub[] {
+  const byName = new Map<string, EditableToolStub>();
+  const toolNameByCallId = new Map<string, string>();
+
+  for (const step of detail.steps) {
+    for (const tc of step.toolCalls) {
+      if (tc.id) toolNameByCallId.set(tc.id, tc.function.name);
+    }
+    if (step.kind === 'tool_stub' && step.toolResultContent !== null) {
+      const name = step.toolResultName || 'tool';
+      if (!byName.has(name)) {
+        byName.set(name, {
+          toolName: name,
+          originalOutput: step.toolResultContent,
+          output: step.toolResultContent,
+          preset: 'custom',
+        });
+      }
+    }
+    for (const msg of step.requestBody?.messages || []) {
+      if (msg.role === 'tool' && typeof msg.content === 'string') {
+        const mapped = msg.tool_call_id ? toolNameByCallId.get(msg.tool_call_id) : undefined;
+        const name = msg.name || mapped || 'tool';
+        if (!byName.has(name)) {
+          byName.set(name, {
+            toolName: name,
+            originalOutput: msg.content,
+            output: msg.content,
+            preset: 'custom',
+          });
+        }
+      }
+    }
+    for (const tc of step.toolCalls) {
+      if (tc.function.name && !byName.has(tc.function.name)) {
+        byName.set(tc.function.name, {
+          toolName: tc.function.name,
+          originalOutput: '',
+          output: '',
+          preset: 'custom',
+        });
+      }
+    }
+  }
+
+  return Array.from(byName.values());
+}
 
 export function ReplayModal({
   detail,
@@ -51,13 +121,21 @@ export function ReplayModal({
   const [error, setError] = useState<string | null>(null);
   const [comparison, setComparison] = useState<ReplayComparison | null>(null);
   const [diffMode, setDiffMode] = useState<'split' | 'unified'>('split');
+  const [editableStubs, setEditableStubs] = useState<EditableToolStub[]>(() =>
+    collectInitialStubs(detail)
+  );
+  const [showStubEditor, setShowStubEditor] = useState<boolean>(
+    () => detail.steps[fromStepIndex]?.kind === 'tool_stub'
+  );
 
-  const recordedTools = detail.steps
-    .filter((s) => s.kind === 'tool_stub' || s.toolCalls.length > 0)
-    .flatMap((s) => {
-      if (s.kind === 'tool_stub') return [s.toolResultName || 'tool'];
-      return s.toolCalls.map((t) => t.function.name);
-    });
+  const recordedTools = editableStubs.map((s) => s.toolName);
+  const modifiedOverrides: ToolStubOverride[] = editableStubs
+    .filter((s) => s.output !== s.originalOutput)
+    .map((s) => ({
+      toolName: s.toolName,
+      output: s.output,
+      preset: s.preset,
+    }));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,20 +149,30 @@ export function ReplayModal({
     setMessages((prev) => prev.map((m, i) => (i === idx ? { ...m, content } : m)));
   };
 
+  const handleStubOutputChange = (toolName: string, output: string, preset: ToolStubPreset) => {
+    setEditableStubs((prev) =>
+      prev.map((s) => (s.toolName === toolName ? { ...s, output, preset } : s))
+    );
+  };
+
   const handleRunReplay = async () => {
     setRunning(true);
     setError(null);
     try {
-      const result = await rewindApi.replayRun(
+      const cleanedKey = normalizeApiKeyInput(tempApiKey);
+      const normalizedModel = normalizeModelName(model, anchorStep?.model || detail.run.model);
+      const normalizedTemperature = normalizeBoundedNumber(temperature, { min: 0, max: 2 });
+      const result = await replaylabApi.replayRun(
         detail.run.id,
         {
           fromStepIndex,
-          model,
-          temperature: Number.isNaN(Number(temperature)) ? undefined : Number(temperature),
+          model: normalizedModel,
+          temperature: normalizedTemperature,
           editedMessages: messages,
-          simulateDemoFix: detail.run.source === 'demo' && !tempApiKey.trim() && simulateDemoFix,
+          simulateDemoFix: detail.run.source === 'demo' && !cleanedKey && simulateDemoFix,
+          ...(modifiedOverrides.length > 0 ? { toolStubOverrides: modifiedOverrides } : {}),
         },
-        tempApiKey
+        cleanedKey
       );
       setComparison(result);
       onReplayComplete(result);
@@ -97,22 +185,36 @@ export function ReplayModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-6"
+      style={{ backgroundColor: 'rgba(20, 21, 24, 0.72)' }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="replay-modal-title"
     >
-      <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#10131A]">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
-          <div>
+      <div
+        style={{
+          borderColor: 'var(--rl-border-strong)',
+          backgroundColor: 'var(--rl-elevated)',
+          color: 'var(--rl-ink)',
+        }}
+        className="rl-panel-enter flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[4px] border"
+      >
+        <div
+          style={{ borderColor: 'var(--rl-border)' }}
+          className="flex items-center justify-between gap-2 border-b px-5 py-3"
+        >
+          <div className="min-w-0">
             <h2
               id="replay-modal-title"
-              className="text-sm font-semibold text-slate-900 dark:text-slate-100"
+              style={{ color: 'var(--rl-ink)' }}
+              className="truncate text-sm font-semibold"
             >
-              Time-Travel Replay — Forking from Step {fromStepIndex + 1}
+              Fork &amp; Replay from Step {fromStepIndex + 1}
             </h2>
-            <p className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+            <p
+              style={{ color: 'var(--rl-muted)' }}
+              className="mt-0.5 truncate font-mono text-[11px]"
+            >
               {detail.run.name} ({detail.run.id})
             </p>
           </div>
@@ -120,121 +222,370 @@ export function ReplayModal({
             type="button"
             onClick={onClose}
             aria-label="Close replay modal"
-            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            style={{ color: 'var(--rl-muted)' }}
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px]"
           >
-            <X size={16} />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
-        {/* Body */}
         <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-2">
-          {/* Left: Prompt / Model Editor */}
-          <div className="flex flex-col gap-4 border-b border-slate-200 p-5 lg:border-b-0 lg:border-r dark:border-slate-800">
-            <div className="flex items-start gap-2 rounded-md border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900 dark:border-teal-900/70 dark:bg-teal-950/35 dark:text-teal-200">
-              <Wrench size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div
+            style={{
+              borderColor: 'var(--rl-border)',
+              backgroundColor: 'var(--rl-bg)',
+            }}
+            className="flex flex-col gap-4 border-b p-5 lg:border-b-0 lg:border-r"
+          >
+            <div
+              style={{
+                borderColor: 'var(--rl-accent)',
+                backgroundColor: 'var(--rl-accent-soft)',
+                color: 'var(--rl-ink)',
+              }}
+              className="flex items-start gap-2 rounded-[3px] border px-3 py-2 text-xs"
+            >
+              <Wrench
+                size={14}
+                style={{ color: 'var(--rl-accent)' }}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
               <span>
                 <strong>Safe Tool Replay:</strong> Real tools never execute during replay.{' '}
                 {recordedTools.length > 0
                   ? `Recorded outputs (${Array.from(new Set(recordedTools)).join(', ')}) are injected automatically.`
-                  : 'Any tool calls emitted will receive deterministic stub responses.'}
+                  : 'Any tool calls emitted receive deterministic stub responses.'}
               </span>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="mb-1 block font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
-                  Target Model
+              <label htmlFor="replay-model-input" className="block">
+                <span style={{ color: 'var(--rl-muted)' }} className="mb-1 block text-xs font-medium">
+                  Target model
                 </span>
                 <input
-                  list="rewind-models"
+                  id="replay-model-input"
+                  name="targetModel"
+                  list="replaylab-models"
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
-                  className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0D11] dark:text-slate-100"
+                  style={{
+                    borderColor: 'var(--rl-border)',
+                    backgroundColor: 'var(--rl-elevated)',
+                    color: 'var(--rl-ink)',
+                  }}
+                  className="min-h-[44px] w-full rounded-[3px] border px-3 py-2 font-mono text-xs"
                 />
-                <datalist id="rewind-models">
+                <datalist id="replaylab-models">
                   {COMMON_MODELS.map((m) => (
                     <option key={m} value={m} />
                   ))}
                 </datalist>
               </label>
 
-              <label className="block">
-                <span className="mb-1 block font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+              <label htmlFor="replay-temperature-input" className="block">
+                <span style={{ color: 'var(--rl-muted)' }} className="mb-1 block text-xs font-medium">
                   Temperature
                 </span>
                 <input
+                  id="replay-temperature-input"
+                  name="temperature"
                   type="number"
                   step="0.1"
                   min="0"
                   max="2"
                   value={temperature}
                   onChange={(e) => setTemperature(e.target.value)}
-                  className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0D11] dark:text-slate-100"
+                  style={{
+                    borderColor: 'var(--rl-border)',
+                    backgroundColor: 'var(--rl-elevated)',
+                    color: 'var(--rl-ink)',
+                  }}
+                  className="min-h-[44px] w-full rounded-[3px] border px-3 py-2 font-mono text-xs tabular-nums"
                 />
               </label>
             </div>
 
             <div>
-              <div className="mb-2 font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
-                Edit Messages Before Step {fromStepIndex + 1}
+              <div style={{ color: 'var(--rl-muted)' }} className="mb-2 text-xs font-medium">
+                Edit messages before Step {fromStepIndex + 1}
               </div>
               <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
                 {messages.map((msg, idx) => (
                   <div
                     key={idx}
-                    className="rounded-md border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-[#0B0D11]"
+                    style={{
+                      borderColor: 'var(--rl-border)',
+                      backgroundColor: 'var(--rl-surface)',
+                    }}
+                    className="rounded-[3px] border p-2.5"
                   >
-                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                    <div
+                      style={{ color: 'var(--rl-muted)' }}
+                      className="mb-1 flex items-center justify-between font-mono text-[11px] font-medium capitalize"
+                    >
                       <span>
                         {msg.role}
                         {msg.name ? ` (${msg.name})` : ''}
                       </span>
-                      <span>Message #{idx + 1}</span>
+                      <span className="tabular-nums">Message #{idx + 1}</span>
                     </div>
                     <textarea
+                      id={`replay-msg-${idx}`}
+                      name={`message-${idx}`}
+                      aria-label={`Message ${idx + 1} content`}
                       rows={msg.role === 'system' ? 4 : 3}
                       value={msg.content ?? ''}
                       onChange={(e) => handleMessageEdit(idx, e.target.value)}
-                      className="w-full rounded border border-slate-200 bg-white p-2 font-mono text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-800 dark:bg-[#131720] dark:text-slate-100"
+                      style={{
+                        borderColor: 'var(--rl-border)',
+                        backgroundColor: 'var(--rl-elevated)',
+                        color: 'var(--rl-ink)',
+                      }}
+                      className="w-full rounded-[2px] border p-2 font-mono text-xs"
                     />
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-[#0B0D11]">
-              <label className="block">
-                <span className="mb-1 flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
-                  <KeyRound size={12} />
-                  <span>Optional Temporary Upstream API Key (In-Memory Only)</span>
+            {editableStubs.length > 0 && (
+              <div
+                style={{
+                  borderColor: 'var(--rl-border)',
+                  backgroundColor: 'var(--rl-surface)',
+                }}
+                className="rounded-[3px] border"
+              >
+                <button
+                  type="button"
+                  onClick={() => setShowStubEditor((prev) => !prev)}
+                  aria-expanded={showStubEditor}
+                  aria-controls="replay-tool-stubs-panel"
+                  className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {showStubEditor ? (
+                      <CaretDown size={13} aria-hidden="true" />
+                    ) : (
+                      <CaretRight size={13} aria-hidden="true" />
+                    )}
+                    <span>Edit Tool Stub Outputs ({editableStubs.length})</span>
+                  </span>
+                  {modifiedOverrides.length > 0 ? (
+                    <span
+                      style={{
+                        borderColor: 'var(--rl-warn)',
+                        backgroundColor: 'var(--rl-warn-soft)',
+                        color: 'var(--rl-warn)',
+                      }}
+                      className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] font-medium"
+                    >
+                      {modifiedOverrides.length} modified
+                    </span>
+                  ) : (
+                    <span style={{ color: 'var(--rl-muted)' }} className="text-[11px]">
+                      Data only
+                    </span>
+                  )}
+                </button>
+
+                {showStubEditor && (
+                  <div
+                    id="replay-tool-stubs-panel"
+                    style={{ borderColor: 'var(--rl-border)' }}
+                    className="space-y-3 border-t p-3"
+                  >
+                    <p style={{ color: 'var(--rl-muted)' }} className="text-[11px]">
+                      Override any recorded tool output as plain data (real tools never execute).
+                    </p>
+                    {editableStubs.map((stub, idx) => {
+                      const isModified = stub.output !== stub.originalOutput;
+                      return (
+                        <div
+                          key={stub.toolName}
+                          style={{
+                            borderColor: isModified ? 'var(--rl-warn)' : 'var(--rl-border)',
+                            backgroundColor: 'var(--rl-bg)',
+                          }}
+                          className="space-y-2 rounded-[3px] border p-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <label
+                                htmlFor={`stub-override-${idx}`}
+                                style={{ color: 'var(--rl-ink)' }}
+                                className="font-mono text-xs font-semibold"
+                              >
+                                {stub.toolName}
+                              </label>
+                              {isModified && (
+                                <span
+                                  style={{
+                                    borderColor: 'var(--rl-warn)',
+                                    backgroundColor: 'var(--rl-warn-soft)',
+                                    color: 'var(--rl-warn)',
+                                  }}
+                                  className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px]"
+                                >
+                                  Modified
+                                </span>
+                              )}
+                            </div>
+
+                            {isModified && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleStubOutputChange(
+                                    stub.toolName,
+                                    stub.originalOutput,
+                                    'custom'
+                                  )
+                                }
+                                style={{
+                                  borderColor: 'var(--rl-border-strong)',
+                                  backgroundColor: 'var(--rl-surface)',
+                                  color: 'var(--rl-ink)',
+                                }}
+                                className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-[2px] border px-2.5 text-[11px]"
+                              >
+                                <ArrowCounterClockwise size={12} aria-hidden="true" />
+                                <span>Reset</span>
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Stub presets for ${stub.toolName}`}>
+                            {(['timeout', 'rate_limit', 'malformed_payload'] as const).map(
+                              (presetKey) => {
+                                const presetMeta = TOOL_STUB_PRESETS[presetKey];
+                                const active =
+                                  isModified &&
+                                  stub.preset === presetKey &&
+                                  stub.output === presetMeta.output;
+                                return (
+                                  <button
+                                    key={presetKey}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() =>
+                                      handleStubOutputChange(
+                                        stub.toolName,
+                                        presetMeta.output,
+                                        presetKey
+                                      )
+                                    }
+                                    style={
+                                      active
+                                        ? {
+                                            borderColor: 'var(--rl-accent)',
+                                            backgroundColor: 'var(--rl-accent-soft)',
+                                            color: 'var(--rl-accent)',
+                                          }
+                                        : {
+                                            borderColor: 'var(--rl-border)',
+                                            backgroundColor: 'var(--rl-surface)',
+                                            color: 'var(--rl-muted)',
+                                          }
+                                    }
+                                    className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] border px-2.5 text-[11px] font-medium hover:text-[var(--rl-ink)]"
+                                  >
+                                    {presetMeta.label}
+                                  </button>
+                                );
+                              }
+                            )}
+                          </div>
+
+                          <textarea
+                            id={`stub-override-${idx}`}
+                            name={`stubOverride-${stub.toolName}`}
+                            aria-label={`Tool stub output for ${stub.toolName}`}
+                            rows={3}
+                            value={stub.output}
+                            onChange={(e) =>
+                              handleStubOutputChange(stub.toolName, e.target.value, 'custom')
+                            }
+                            style={{
+                              borderColor: 'var(--rl-border)',
+                              backgroundColor: 'var(--rl-elevated)',
+                              color: 'var(--rl-ink)',
+                            }}
+                            className="w-full rounded-[2px] border p-2 font-mono text-xs"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div
+              style={{
+                borderColor: 'var(--rl-border)',
+                backgroundColor: 'var(--rl-surface)',
+              }}
+              className="space-y-2 rounded-[3px] border p-3"
+            >
+              <label htmlFor="replay-upstream-key" className="block">
+                <span
+                  style={{ color: 'var(--rl-muted)' }}
+                  className="mb-1 flex items-center gap-1.5 text-xs font-medium"
+                >
+                  <Key size={12} aria-hidden="true" />
+                  <span>Temporary upstream API key (in-memory only)</span>
                 </span>
                 <input
+                  id="replay-upstream-key"
+                  name="upstreamApiKey"
                   type="password"
                   value={tempApiKey}
                   onChange={(e) => setTempApiKey(e.target.value)}
-                  placeholder="sk-... (optional if OPENAI_API_KEY is in server .env)"
-                  className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-[#131720] dark:text-slate-100"
+                  placeholder="Optional API key (uses server OPENAI_API_KEY if blank)"
+                  style={{
+                    borderColor: 'var(--rl-border)',
+                    backgroundColor: 'var(--rl-elevated)',
+                    color: 'var(--rl-ink)',
+                  }}
+                  className="min-h-[44px] w-full rounded-[2px] border px-3 py-2 font-mono text-xs"
                 />
               </label>
 
-              {detail.run.source === 'demo' && !tempApiKey.trim() && (
-                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+              {detail.run.source === 'demo' && !normalizeApiKeyInput(tempApiKey) && (
+                <label
+                  htmlFor="replay-simulate-demo"
+                  style={{ color: 'var(--rl-ink)' }}
+                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs"
+                >
                   <input
+                    id="replay-simulate-demo"
+                    name="simulateDemoFix"
                     type="checkbox"
                     checked={simulateDemoFix}
                     onChange={(e) => setSimulateDemoFix(e.target.checked)}
-                    className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                    style={{ accentColor: 'var(--rl-accent)' }}
+                    className="h-5 w-5"
                   />
                   <span>
-                    Simulate demo fix offline (no API key needed; labelled as simulated sample)
+                    Simulate sample fix offline (no API key needed, labelled as sample)
                   </span>
                 </label>
               )}
             </div>
 
             {error && (
-              <div className="flex items-start gap-2 rounded border border-rose-200 bg-rose-50 px-3 py-2 font-mono text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
-                <ShieldAlert size={14} className="mt-0.5 shrink-0" />
+              <div
+                style={{
+                  borderColor: 'var(--rl-err)',
+                  backgroundColor: 'var(--rl-err-soft)',
+                  color: 'var(--rl-err)',
+                }}
+                className="flex items-start gap-2 rounded-[2px] border px-3 py-2 font-mono text-xs"
+              >
+                <Warning size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
@@ -243,7 +594,12 @@ export function ReplayModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                style={{
+                  borderColor: 'var(--rl-border-strong)',
+                  backgroundColor: 'var(--rl-surface)',
+                  color: 'var(--rl-ink)',
+                }}
+                className="min-h-[44px] min-w-[44px] rounded-[3px] border px-4 py-2 text-xs font-medium"
               >
                 Cancel
               </button>
@@ -251,53 +607,81 @@ export function ReplayModal({
                 type="button"
                 disabled={running}
                 onClick={handleRunReplay}
-                className="inline-flex items-center gap-1.5 rounded-md bg-teal-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--rl-accent)',
+                  color: 'var(--rl-accent-ink)',
+                }}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium disabled:opacity-50"
               >
-                <Play size={13} />
+                <Play size={13} weight="fill" aria-hidden="true" />
                 <span>{running ? 'Replaying...' : 'Run Replay'}</span>
               </button>
             </div>
           </div>
 
-          {/* Right: Side-by-Side Diff Result */}
-          <div className="flex flex-col gap-3 bg-slate-50 p-5 dark:bg-[#0B0D11]">
+          <div
+            style={{ backgroundColor: 'var(--rl-surface)' }}
+            className="flex flex-col gap-3 p-5"
+          >
             {!comparison ? (
-              <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <div
+                style={{
+                  borderColor: 'var(--rl-border-strong)',
+                  backgroundColor: 'var(--rl-bg)',
+                }}
+                className="flex flex-1 flex-col items-center justify-center rounded-[3px] border border-dashed p-8 text-center"
+              >
+                <p style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
                   Edit prompt or model on the left and click Run Replay
                 </p>
-                <p className="mt-1 max-w-sm text-[11px] text-slate-500 dark:text-slate-400">
-                  Rewind compares the original outcome side-by-side against your forked replay and
-                  tracks token and latency deltas.
+                <p
+                  style={{ color: 'var(--rl-muted)' }}
+                  className="mt-1.5 max-w-sm text-[11px] leading-relaxed"
+                >
+                  Replaylab compares the original response against your forked replay and tracks
+                  token and latency deltas without invoking real tools.
                 </p>
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-[#12161F]">
+                <div
+                  style={{
+                    borderColor: 'var(--rl-border)',
+                    backgroundColor: 'var(--rl-elevated)',
+                  }}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border p-3"
+                >
                   <div className="flex items-center gap-2">
                     <RunStatusBadge status={comparison.originalRun.status} />
-                    <ArrowRight size={14} className="text-slate-400" />
+                    <ArrowRight
+                      size={14}
+                      style={{ color: 'var(--rl-muted)' }}
+                      aria-hidden="true"
+                    />
                     <RunStatusBadge status={comparison.replayedRun.status} />
                   </div>
-                  <div className="flex gap-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                  <div
+                    style={{ color: 'var(--rl-muted)' }}
+                    className="flex gap-3 font-mono text-[11px] tabular-nums"
+                  >
                     <span>
                       tokens:{' '}
                       <strong
-                        className={
-                          comparison.tokenDelta <= 0 ? 'text-emerald-600 dark:text-emerald-400' : ''
-                        }
+                        style={{
+                          color: comparison.tokenDelta <= 0 ? 'var(--rl-ok)' : 'var(--rl-ink)',
+                        }}
                       >
-                        {comparison.tokenDelta >= 0 ? `+${comparison.tokenDelta}` : comparison.tokenDelta}
+                        {comparison.tokenDelta >= 0
+                          ? `+${comparison.tokenDelta}`
+                          : comparison.tokenDelta}
                       </strong>
                     </span>
                     <span>
                       latency:{' '}
                       <strong
-                        className={
-                          comparison.latencyDeltaMs <= 0
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : ''
-                        }
+                        style={{
+                          color: comparison.latencyDeltaMs <= 0 ? 'var(--rl-ok)' : 'var(--rl-ink)',
+                        }}
                       >
                         {comparison.latencyDeltaMs >= 0
                           ? `+${comparison.latencyDeltaMs}ms`
@@ -308,66 +692,183 @@ export function ReplayModal({
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                  <span style={{ color: 'var(--rl-muted)' }} className="text-xs font-medium">
                     Output Diff
                   </span>
-                  <div className="flex gap-1 rounded border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-[#12161F]">
+                  <div
+                    style={{
+                      borderColor: 'var(--rl-border)',
+                      backgroundColor: 'var(--rl-bg)',
+                    }}
+                    className="flex gap-1 rounded-[3px] border p-0.5"
+                  >
                     <button
                       type="button"
                       onClick={() => setDiffMode('split')}
-                      className={`rounded px-2 py-0.5 font-mono text-[10px] ${
+                      style={
                         diffMode === 'split'
-                          ? 'bg-slate-900 text-white dark:bg-slate-700'
-                          : 'text-slate-500'
-                      }`}
+                          ? {
+                              backgroundColor: 'var(--rl-accent)',
+                              color: 'var(--rl-accent-ink)',
+                            }
+                          : { color: 'var(--rl-muted)' }
+                      }
+                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] px-3 font-mono text-[11px] font-medium"
                     >
                       Side-by-Side
                     </button>
                     <button
                       type="button"
                       onClick={() => setDiffMode('unified')}
-                      className={`rounded px-2 py-0.5 font-mono text-[10px] ${
+                      style={
                         diffMode === 'unified'
-                          ? 'bg-slate-900 text-white dark:bg-slate-700'
-                          : 'text-slate-500'
-                      }`}
+                          ? {
+                              backgroundColor: 'var(--rl-accent)',
+                              color: 'var(--rl-accent-ink)',
+                            }
+                          : { color: 'var(--rl-muted)' }
+                      }
+                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] px-3 font-mono text-[11px] font-medium"
                     >
                       Line Diff
                     </button>
                   </div>
                 </div>
 
+                {comparison.modifiedToolStubs && comparison.modifiedToolStubs.length > 0 && (
+                  <div
+                    style={{
+                      borderColor: 'var(--rl-warn)',
+                      backgroundColor: 'var(--rl-bg)',
+                    }}
+                    className="space-y-2 rounded-[3px] border p-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
+                        Tool Stub Overrides Applied
+                      </span>
+                      <span
+                        style={{
+                          borderColor: 'var(--rl-warn)',
+                          backgroundColor: 'var(--rl-warn-soft)',
+                          color: 'var(--rl-warn)',
+                        }}
+                        className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] font-medium"
+                      >
+                        {comparison.modifiedToolStubs.length} Modified
+                      </span>
+                    </div>
+                    {comparison.modifiedToolStubs.map((mod) => (
+                      <div
+                        key={mod.toolName}
+                        style={{ borderColor: 'var(--rl-border)' }}
+                        className="space-y-1 border-t pt-2 font-mono text-[11px]"
+                      >
+                        <div className="flex items-center gap-2">
+                          <strong style={{ color: 'var(--rl-ink)' }}>{mod.toolName}</strong>
+                          <span style={{ color: 'var(--rl-warn)' }}>
+                            ({mod.preset || 'custom'})
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            backgroundColor: 'var(--rl-err-soft)',
+                            color: 'var(--rl-err)',
+                          }}
+                          className="max-h-20 overflow-auto whitespace-pre-wrap break-words rounded-[2px] px-2 py-1"
+                        >
+                          - {mod.originalOutput || '(empty recorded stub)'}
+                        </div>
+                        <div
+                          style={{
+                            backgroundColor: 'var(--rl-ok-soft)',
+                            color: 'var(--rl-ok)',
+                          }}
+                          className="max-h-20 overflow-auto whitespace-pre-wrap break-words rounded-[2px] px-2 py-1"
+                        >
+                          + {mod.overriddenOutput}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {diffMode === 'split' ? (
                   <div className="grid flex-1 gap-3 sm:grid-cols-2">
-                    <div className="flex flex-col rounded-md border border-rose-200 bg-white dark:border-rose-900/60 dark:bg-[#12161F]">
-                      <div className="border-b border-rose-100 px-3 py-1.5 font-mono text-[11px] font-semibold text-rose-700 dark:border-rose-900/40 dark:text-rose-300">
+                    <div
+                      style={{
+                        borderColor: 'var(--rl-err)',
+                        backgroundColor: 'var(--rl-bg)',
+                      }}
+                      className="flex flex-col rounded-[3px] border"
+                    >
+                      <div
+                        style={{
+                          borderColor: 'var(--rl-border)',
+                          backgroundColor: 'var(--rl-err-soft)',
+                          color: 'var(--rl-err)',
+                        }}
+                        className="border-b px-3 py-1.5 font-mono text-[11px] font-semibold"
+                      >
                         Original ({comparison.originalRun.model})
                       </div>
-                      <pre className="max-h-72 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs text-slate-800 dark:text-slate-200">
+                      <pre
+                        style={{ color: 'var(--rl-ink)' }}
+                        className="max-h-72 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs"
+                      >
                         {comparison.originalOutputText}
                       </pre>
                     </div>
-                    <div className="flex flex-col rounded-md border border-emerald-200 bg-white dark:border-emerald-900/60 dark:bg-[#12161F]">
-                      <div className="border-b border-emerald-100 px-3 py-1.5 font-mono text-[11px] font-semibold text-emerald-700 dark:border-emerald-900/40 dark:text-emerald-300">
+                    <div
+                      style={{
+                        borderColor: 'var(--rl-ok)',
+                        backgroundColor: 'var(--rl-bg)',
+                      }}
+                      className="flex flex-col rounded-[3px] border"
+                    >
+                      <div
+                        style={{
+                          borderColor: 'var(--rl-border)',
+                          backgroundColor: 'var(--rl-ok-soft)',
+                          color: 'var(--rl-ok)',
+                        }}
+                        className="border-b px-3 py-1.5 font-mono text-[11px] font-semibold"
+                      >
                         Replayed ({comparison.replayedRun.model})
                       </div>
-                      <pre className="max-h-72 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs text-slate-800 dark:text-slate-200">
+                      <pre
+                        style={{ color: 'var(--rl-ink)' }}
+                        className="max-h-72 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs"
+                      >
                         {comparison.replayedOutputText}
                       </pre>
                     </div>
                   </div>
                 ) : (
-                  <div className="max-h-72 flex-1 overflow-auto rounded-md border border-slate-200 bg-white p-2 font-mono text-xs dark:border-slate-800 dark:bg-[#12161F]">
+                  <div
+                    style={{
+                      borderColor: 'var(--rl-border)',
+                      backgroundColor: 'var(--rl-bg)',
+                    }}
+                    className="max-h-72 flex-1 overflow-auto rounded-[3px] border p-2 font-mono text-xs"
+                  >
                     {comparison.diffLines.map((line, i) => (
                       <div
                         key={i}
-                        className={`whitespace-pre-wrap break-words px-2 py-0.5 ${
+                        style={
                           line.type === 'added'
-                            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            ? {
+                                backgroundColor: 'var(--rl-ok-soft)',
+                                color: 'var(--rl-ok)',
+                              }
                             : line.type === 'removed'
-                            ? 'bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
-                            : 'text-slate-600 dark:text-slate-300'
-                        }`}
+                            ? {
+                                backgroundColor: 'var(--rl-err-soft)',
+                                color: 'var(--rl-err)',
+                              }
+                            : { color: 'var(--rl-muted)' }
+                        }
+                        className="whitespace-pre-wrap break-words px-2 py-0.5"
                       >
                         {line.type === 'added' ? '+ ' : line.type === 'removed' ? '- ' : '  '}
                         {line.text}
@@ -377,16 +878,26 @@ export function ReplayModal({
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                  <span className="font-mono text-[11px] text-slate-500">
+                  <span
+                    style={{ color: 'var(--rl-muted)' }}
+                    className="font-mono text-[11px] tabular-nums"
+                  >
                     Tool stubs injected: {comparison.injectedToolStubs.length}
+                    {comparison.modifiedToolStubs && comparison.modifiedToolStubs.length > 0
+                      ? ` (${comparison.modifiedToolStubs.length} modified)`
+                      : ''}
                   </span>
                   <button
                     type="button"
                     onClick={() => onSaveFixAsTest(comparison)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#181D27] dark:text-slate-100"
+                    style={{
+                      backgroundColor: 'var(--rl-accent)',
+                      color: 'var(--rl-accent-ink)',
+                    }}
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium"
                   >
-                    <FlaskConical size={13} />
-                    <span>Save Fixed Run as Test</span>
+                    <Flask size={13} aria-hidden="true" />
+                    <span>Turn Fixed Run into CI Test</span>
                   </button>
                 </div>
               </>

@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { RewindStore } from '../src/db.js';
+import { ReplaylabStore } from '../src/db.js';
 import { createApp } from '../src/app.js';
-import type { RewindConfig } from '../src/config.js';
+import type { ReplaylabConfig } from '../src/config.js';
 
 test('Demo mode seeds labelled sample failures, redacts tokens, and supports simulated replay without API key', async () => {
-  const store = new RewindStore(':memory:');
-  const config: RewindConfig = {
+  const store = new ReplaylabStore(':memory:');
+  const config: ReplaylabConfig = {
     host: '127.0.0.1',
     port: 0,
     dbPath: ':memory:',
-    testsDir: '/tmp/rewind-demo-tests-unused',
+    testsDir: '/tmp/replaylab-demo-tests-unused',
+    legacyTestsDir: '/tmp/replaylab-legacy-unused',
     upstreamBaseUrl: 'https://api.openai.com/v1',
     upstreamApiKey: '',
     demoSeed: true,

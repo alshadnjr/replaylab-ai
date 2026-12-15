@@ -1,9 +1,9 @@
-import type { RegressionTestSpec } from '@rewind/shared';
-import type { RewindStore } from './db.js';
+import type { RegressionTestSpec } from '@replaylab-ai/shared';
+import type { ReplaylabStore } from './db.js';
 import { exportTestSpecToDisk } from './regression.js';
 
 export function seedDemoData(
-  store: RewindStore,
+  store: ReplaylabStore,
   options: { testsDir?: string; exportSampleTest?: boolean } = {}
 ): { seededRuns: number; seededTests: number } {
   store.clearDemoRuns();
@@ -11,7 +11,7 @@ export function seedDemoData(
   // 1. Truncated JSON from Refund Support Agent
   const refundRun = store.createRun({
     id: 'demo_refund_json_fail',
-    name: '[Sample] Refund Support Agent — Truncated JSON',
+    name: '[Sample] Refund Support Agent: Truncated JSON',
     source: 'demo',
     model: 'gpt-4o-mini',
     tags: ['sample', 'json-error', 'tool-use'],
@@ -145,7 +145,7 @@ export function seedDemoData(
   // 2. Infinite retry loop trace
   const triageRun = store.createRun({
     id: 'demo_triage_retry_loop',
-    name: '[Sample] Repo Triage Bot — Duplicate Tool Retry Loop',
+    name: '[Sample] Repo Triage Bot: Duplicate Tool Retry Loop',
     source: 'demo',
     model: 'gpt-4o-mini',
     tags: ['sample', 'loop', 'token-waste'],
@@ -239,7 +239,7 @@ export function seedDemoData(
   // 3. Upstream HTTP 504 timeout
   const timeoutRun = store.createRun({
     id: 'demo_research_timeout',
-    name: '[Sample] Research Synthesizer — Upstream Timeout',
+    name: '[Sample] Research Synthesizer: Upstream Timeout',
     source: 'demo',
     model: 'gpt-4o',
     tags: ['sample', 'timeout'],
@@ -272,7 +272,7 @@ export function seedDemoData(
   // 4. Clean completed baseline run for comparison
   const healthyRun = store.createRun({
     id: 'demo_sql_guard_ok',
-    name: '[Sample] Read-Only SQL Assistant — Healthy Run',
+    name: '[Sample] Read-Only SQL Assistant: Healthy Run',
     source: 'demo',
     model: 'gpt-4o-mini',
     tags: ['sample', 'healthy'],
