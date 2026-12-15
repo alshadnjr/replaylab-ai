@@ -25,7 +25,7 @@
     "replaylab": "node server/dist/cli.js",
     "test": "npm run build -w shared && npm test -w server",
     "test:regressions": "npm run build -w shared && npm run build -w server && node server/dist/cli.js test --offline",
-    "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w web",
+    "typecheck": "npm run build -w shared && npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w web",
     "lint": "eslint shared/src server/src server/tests web/src"
   },
   "devDependencies": {

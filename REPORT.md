@@ -54,7 +54,7 @@ Safety note: Every `SKILL.md` and referenced script was inspected before use. Lo
 All automated checks and the headless Chromium visual audit ran cleanly after final edits:
 
 - `npm run lint` (`eslint shared/src server/src server/tests web/src`): PASS (0 errors, 0 warnings)
-- `npm run typecheck` (`tsc --noEmit` across `shared`, `server`, `web`): PASS
+- `npm run typecheck` (reproduces clean CI checkout by building `shared` first before checking `shared`, `server`, `web`): PASS
 - `npm test` (`tsx --test tests/*.test.ts`): **6 passed, 0 failed**
   - Proxy multi-step loop, SSE stream teeing, redaction, and HTTP error capture: PASS
   - Replay forks from step k, injects recorded tool stubs (`realToolHits === 0`), redacts keys, returns LCS diff: PASS
