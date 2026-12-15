@@ -9,6 +9,15 @@ import type {
 import { approximateTokenCount } from './pricing.js';
 import type { ReplaylabConfig } from './config.js';
 import type { ReplaylabStore } from './db.js';
+import {
+  accumulateResponsesSseLine,
+  createResponsesStreamAccumulator,
+  extractResponsesOutput,
+  normalizeResponsesInputToMessages,
+  type ResponsesRequestBody,
+} from './responses.js';
+
+const DEFAULT_UPSTREAM_TIMEOUT_MS = 120_000;
 
 interface StreamAccumulator {
   assistantText: string;
@@ -18,6 +27,15 @@ interface StreamAccumulator {
   totalTokens: number;
   finishReason: string | null;
   streamError: string | null;
+}
+
+interface ParsedStepOutcome {
+  assistantText: string | null;
+  toolCalls: ToolCall[];
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  errorMessage: string | null;
 }
 
 function deriveRunName(messages: ChatMessage[], explicitName?: string): string {
@@ -38,6 +56,17 @@ function resolveUpstreamUrl(req: Request, config: ReplaylabConfig): string {
     return override.trim().replace(/\/+$/, '');
   }
   return config.upstreamBaseUrl;
+}
+
+function resolveTimeoutMs(req: Request): number {
+  const raw =
+    req.header('x-replaylab-timeout-ms') ||
+    req.header('x-rewind-timeout-ms') ||
+    process.env.REPLAYLAB_UPSTREAM_TIMEOUT_MS;
+  if (!raw) return DEFAULT_UPSTREAM_TIMEOUT_MS;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_UPSTREAM_TIMEOUT_MS;
+  return Math.max(20, Math.min(300_000, Math.round(parsed)));
 }
 
 function buildForwardHeaders(req: Request, config: ReplaylabConfig): Record<string, string> {
@@ -62,7 +91,78 @@ function buildForwardHeaders(req: Request, config: ReplaylabConfig): Record<stri
   return headers;
 }
 
-function accumulateSseChunk(line: string, acc: StreamAccumulator): void {
+function resolveOrCreateProxyRun(
+  store: ReplaylabStore,
+  req: Request,
+  messages: ChatMessage[],
+  model: string,
+  storedRequestBody: ChatCompletionRequest
+): { runId: string; nextStepIndex: number } {
+  const explicitRunId = (
+    req.header('x-replaylab-run-id') || req.header('x-rewind-run-id')
+  )?.trim();
+  const explicitRunName =
+    req.header('x-replaylab-run-name') || req.header('x-rewind-run-name');
+  const explicitStepIdx =
+    req.header('x-replaylab-step-index') || req.header('x-rewind-step-index');
+
+  if (explicitRunId) {
+    const existing = store.getRunById(explicitRunId);
+    if (existing) {
+      const nextStepIndex =
+        explicitStepIdx !== undefined && !Number.isNaN(Number(explicitStepIdx))
+          ? Number(explicitStepIdx)
+          : store.getStepsForRun(existing.id).length;
+      return { runId: existing.id, nextStepIndex };
+    }
+    const created = store.createRun({
+      id: explicitRunId,
+      name: deriveRunName(messages, explicitRunName),
+      source: 'proxy',
+      model,
+    });
+    return { runId: created.id, nextStepIndex: 0 };
+  }
+
+  const continuation = store.findContinuationRun(messages);
+  if (continuation) {
+    let nextStepIndex = continuation.nextStepIndex;
+    // Persist newly added tool replies between LLM calls as deterministic trace steps
+    for (const toolMsg of continuation.newlyAddedToolMessages) {
+      store.appendStep({
+        runId: continuation.run.id,
+        stepIndex: nextStepIndex,
+        kind: 'tool_stub',
+        model,
+        statusCode: 200,
+        latencyMs: 0,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        requestHeaders: {},
+        requestBody: storedRequestBody,
+        responseBody: null,
+        assistantText: null,
+        toolCalls: [],
+        toolResultName: toolMsg.name || toolMsg.tool_call_id || 'tool',
+        toolResultContent: toolMsg.content || '',
+        errorMessage: null,
+      });
+      nextStepIndex += 1;
+    }
+    return { runId: continuation.run.id, nextStepIndex };
+  }
+
+  const created = store.createRun({
+    id: `run_${crypto.randomBytes(6).toString('hex')}`,
+    name: deriveRunName(messages, explicitRunName),
+    source: 'proxy',
+    model,
+  });
+  return { runId: created.id, nextStepIndex: 0 };
+}
+
+function accumulateChatSseLine(line: string, acc: StreamAccumulator): void {
   const trimmed = line.trim();
   if (!trimmed.startsWith('data:')) return;
   const payload = trimmed.slice(5).trim();
@@ -124,6 +224,288 @@ function accumulateSseChunk(line: string, acc: StreamAccumulator): void {
   }
 }
 
+function parseChatJsonOutcome(parsedJson: Record<string, unknown>): ParsedStepOutcome {
+  let assistantText: string | null = null;
+  let toolCalls: ToolCall[] = [];
+  const choices = Array.isArray(parsedJson.choices)
+    ? (parsedJson.choices as Array<Record<string, unknown>>)
+    : [];
+  const msg = (choices[0]?.message || {}) as Record<string, unknown>;
+  if (typeof msg.content === 'string') {
+    assistantText = msg.content;
+  }
+  if (Array.isArray(msg.tool_calls)) {
+    toolCalls = msg.tool_calls as ToolCall[];
+  }
+  const usage = (parsedJson.usage || {}) as Record<string, unknown>;
+  const promptTokens = Number(usage.prompt_tokens || 0);
+  const completionTokens = Number(usage.completion_tokens || 0);
+  const totalTokens = Number(usage.total_tokens || promptTokens + completionTokens);
+  return {
+    assistantText,
+    toolCalls,
+    promptTokens,
+    completionTokens,
+    totalTokens,
+    errorMessage: null,
+  };
+}
+
+async function handleProxyForward(options: {
+  req: Request;
+  res: Response;
+  store: ReplaylabStore;
+  config: ReplaylabConfig;
+  endpointPath: '/chat/completions' | '/responses';
+  upstreamPayload: Record<string, unknown>;
+  storedRequestBody: ChatCompletionRequest;
+  messages: ChatMessage[];
+  model: string;
+  isStreaming: boolean;
+  parseJsonOutcome: (parsedJson: Record<string, unknown>) => ParsedStepOutcome;
+  nonJsonErrorMessage: string;
+  streamAdapter: {
+    processLine: (line: string) => void;
+    finalize: () => {
+      assistantText: string;
+      toolCalls: ToolCall[];
+      promptTokens: number;
+      completionTokens: number;
+      totalTokens: number;
+      streamError: string | null;
+      responseBody: Record<string, unknown>;
+    };
+  };
+}): Promise<void> {
+  const {
+    req,
+    res,
+    store,
+    config,
+    endpointPath,
+    upstreamPayload,
+    storedRequestBody,
+    messages,
+    model,
+    isStreaming,
+    parseJsonOutcome,
+    nonJsonErrorMessage,
+    streamAdapter,
+  } = options;
+
+  const startedAt = Date.now();
+  const { runId, nextStepIndex } = resolveOrCreateProxyRun(
+    store,
+    req,
+    messages,
+    model,
+    storedRequestBody
+  );
+
+  const upstreamBase = resolveUpstreamUrl(req, config);
+  const forwardHeaders = buildForwardHeaders(req, config);
+  const rawHeaders = req.headers as Record<string, string | string[] | undefined>;
+  const timeoutMs = resolveTimeoutMs(req);
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutHandle = setTimeout(() => {
+    timedOut = true;
+    controller.abort(new Error(`Upstream request timed out after ${timeoutMs}ms`));
+  }, timeoutMs);
+
+  try {
+    const upstreamRes = await fetch(`${upstreamBase}${endpointPath}`, {
+      method: 'POST',
+      headers: forwardHeaders,
+      body: JSON.stringify(upstreamPayload),
+      signal: controller.signal,
+    });
+
+    if (isStreaming && upstreamRes.ok && upstreamRes.body) {
+      res.status(upstreamRes.status);
+      res.setHeader('Content-Type', upstreamRes.headers.get('content-type') || 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('x-replaylab-run-id', runId);
+
+      const reader = upstreamRes.body.getReader();
+      const decoder = new TextDecoder();
+      let lineBuffer = '';
+      let clientAborted = false;
+
+      res.on('close', () => {
+        if (!res.writableEnded) {
+          clientAborted = true;
+          reader.cancel().catch(() => {});
+        }
+      });
+
+      let streamFailure: string | null = null;
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (!res.writableEnded) {
+            res.write(value);
+          }
+          lineBuffer += decoder.decode(value, { stream: true });
+          const lines = lineBuffer.split('\n');
+          lineBuffer = lines.pop() ?? '';
+          for (const line of lines) {
+            streamAdapter.processLine(line);
+          }
+        }
+        if (lineBuffer.trim()) {
+          streamAdapter.processLine(lineBuffer);
+        }
+      } catch (streamErr) {
+        streamFailure = timedOut
+          ? `Upstream stream timed out after ${timeoutMs}ms`
+          : streamErr instanceof Error
+            ? streamErr.message
+            : String(streamErr);
+      } finally {
+        clearTimeout(timeoutHandle);
+        if (!res.writableEnded) {
+          res.end();
+        }
+
+        const latencyMs = Date.now() - startedAt;
+        const result = streamAdapter.finalize();
+        const fallbackPrompt = approximateTokenCount(JSON.stringify(messages));
+        const fallbackCompletion = approximateTokenCount(
+          result.assistantText + JSON.stringify(result.toolCalls)
+        );
+        const promptTokens = result.promptTokens || fallbackPrompt;
+        const completionTokens = result.completionTokens || fallbackCompletion;
+        const totalTokens = result.totalTokens || promptTokens + completionTokens;
+
+        const errMsg =
+          streamFailure ||
+          result.streamError ||
+          (clientAborted ? 'Client closed stream mid-response' : null);
+
+        store.appendStep({
+          runId,
+          stepIndex: nextStepIndex,
+          kind: errMsg ? 'error' : 'llm',
+          model,
+          statusCode: timedOut ? 504 : errMsg ? 499 : upstreamRes.status,
+          latencyMs,
+          promptTokens,
+          completionTokens,
+          totalTokens,
+          requestHeaders: rawHeaders,
+          requestBody: storedRequestBody,
+          responseBody: result.responseBody,
+          assistantText: result.assistantText || null,
+          toolCalls: result.toolCalls,
+          errorMessage: errMsg,
+          streamed: true,
+        });
+      }
+      return;
+    }
+
+    const rawText = await upstreamRes.text();
+    clearTimeout(timeoutHandle);
+    const latencyMs = Date.now() - startedAt;
+
+    let parsedJson: Record<string, unknown> | null = null;
+    let parseFailed = false;
+    try {
+      parsedJson = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      parseFailed = true;
+    }
+
+    let outcome: ParsedStepOutcome = {
+      assistantText: null,
+      toolCalls: [],
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      errorMessage: null,
+    };
+
+    if (!upstreamRes.ok) {
+      const errObj = parsedJson?.error as Record<string, unknown> | undefined;
+      outcome.errorMessage = errObj?.message
+        ? String(errObj.message)
+        : `Upstream HTTP ${upstreamRes.status}: ${rawText.slice(0, 240)}`;
+    } else if (parseFailed || !parsedJson) {
+      outcome.errorMessage = nonJsonErrorMessage;
+    } else {
+      outcome = parseJsonOutcome(parsedJson);
+    }
+
+    store.appendStep({
+      runId,
+      stepIndex: nextStepIndex,
+      kind: outcome.errorMessage ? 'error' : 'llm',
+      model,
+      statusCode: upstreamRes.status,
+      latencyMs,
+      promptTokens: outcome.promptTokens,
+      completionTokens: outcome.completionTokens,
+      totalTokens: outcome.totalTokens,
+      requestHeaders: rawHeaders,
+      requestBody: storedRequestBody,
+      responseBody: parsedJson ?? { raw: rawText.slice(0, 2000) },
+      assistantText: outcome.assistantText,
+      toolCalls: outcome.toolCalls,
+      errorMessage: outcome.errorMessage,
+      streamed: false,
+    });
+
+    res.setHeader('x-replaylab-run-id', runId);
+    res.status(upstreamRes.status);
+    if (parsedJson) {
+      res.json(parsedJson);
+    } else {
+      res.send(rawText);
+    }
+  } catch (networkErr) {
+    clearTimeout(timeoutHandle);
+    const latencyMs = Date.now() - startedAt;
+    const statusCode = timedOut ? 504 : 502;
+    const detailMsg = networkErr instanceof Error ? networkErr.message : String(networkErr);
+    const errorMessage = timedOut
+      ? `Upstream request timed out after ${timeoutMs}ms`
+      : `Upstream connection failed: ${detailMsg}`;
+
+    store.appendStep({
+      runId,
+      stepIndex: nextStepIndex,
+      kind: 'error',
+      model,
+      statusCode,
+      latencyMs,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      requestHeaders: rawHeaders,
+      requestBody: storedRequestBody,
+      responseBody: null,
+      assistantText: null,
+      toolCalls: [],
+      errorMessage,
+      streamed: false,
+    });
+
+    res.setHeader('x-replaylab-run-id', runId);
+    res.status(statusCode).json({
+      error: {
+        message: timedOut
+          ? `Replaylab proxy timed out contacting upstream (${timeoutMs}ms)`
+          : `Replaylab proxy error contacting upstream: ${detailMsg}`,
+        type: timedOut ? 'replaylab_timeout_error' : 'replaylab_upstream_error',
+      },
+    });
+  }
+}
+
 export function createProxyRouter(store: ReplaylabStore, config: ReplaylabConfig): Router {
   const router = express.Router();
 
@@ -165,9 +547,7 @@ export function createProxyRouter(store: ReplaylabStore, config: ReplaylabConfig
   });
 
   router.post('/chat/completions', async (req: Request, res: Response) => {
-    const startedAt = Date.now();
     const body = req.body as ChatCompletionRequest | undefined;
-
     if (!body || !Array.isArray(body.messages) || typeof body.model !== 'string') {
       res.status(400).json({
         error: {
@@ -178,280 +558,113 @@ export function createProxyRouter(store: ReplaylabStore, config: ReplaylabConfig
       return;
     }
 
-    const explicitRunId = (
-      req.header('x-replaylab-run-id') || req.header('x-rewind-run-id')
-    )?.trim();
-    const explicitRunName =
-      req.header('x-replaylab-run-name') || req.header('x-rewind-run-name');
-    const explicitStepIdx =
-      req.header('x-replaylab-step-index') || req.header('x-rewind-step-index');
+    const acc: StreamAccumulator = {
+      assistantText: '',
+      toolCallsMap: new Map(),
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      finishReason: null,
+      streamError: null,
+    };
 
-    let runId: string;
-    let nextStepIndex = 0;
-
-    if (explicitRunId) {
-      const existing = store.getRunById(explicitRunId);
-      if (existing) {
-        runId = existing.id;
-        nextStepIndex =
-          explicitStepIdx !== undefined && !Number.isNaN(Number(explicitStepIdx))
-            ? Number(explicitStepIdx)
-            : store.getStepsForRun(existing.id).length;
-      } else {
-        const created = store.createRun({
-          id: explicitRunId,
-          name: deriveRunName(body.messages, explicitRunName),
-          source: 'proxy',
-          model: body.model,
-        });
-        runId = created.id;
-      }
-    } else {
-      const continuation = store.findContinuationRun(body.messages);
-      if (continuation) {
-        runId = continuation.run.id;
-        nextStepIndex = continuation.nextStepIndex;
-        // Persist newly added tool replies between LLM calls as deterministic trace steps
-        for (const toolMsg of continuation.newlyAddedToolMessages) {
-          store.appendStep({
-            runId,
-            stepIndex: nextStepIndex,
-            kind: 'tool_stub',
-            model: body.model,
-            statusCode: 200,
-            latencyMs: 0,
-            promptTokens: 0,
-            completionTokens: 0,
-            totalTokens: 0,
-            requestHeaders: {},
-            requestBody: body,
-            responseBody: null,
-            assistantText: null,
-            toolCalls: [],
-            toolResultName: toolMsg.name || toolMsg.tool_call_id || 'tool',
-            toolResultContent: toolMsg.content || '',
-            errorMessage: null,
-          });
-          nextStepIndex += 1;
-        }
-      } else {
-        const created = store.createRun({
-          id: `run_${crypto.randomBytes(6).toString('hex')}`,
-          name: deriveRunName(body.messages, explicitRunName),
-          source: 'proxy',
-          model: body.model,
-        });
-        runId = created.id;
-      }
-    }
-
-    const upstreamBase = resolveUpstreamUrl(req, config);
-    const forwardHeaders = buildForwardHeaders(req, config);
-    const rawHeaders = req.headers as Record<string, string | string[] | undefined>;
-    const isStreaming = Boolean(body.stream);
-
-    try {
-      const upstreamRes = await fetch(`${upstreamBase}/chat/completions`, {
-        method: 'POST',
-        headers: forwardHeaders,
-        body: JSON.stringify(body),
-      });
-
-      if (isStreaming && upstreamRes.ok && upstreamRes.body) {
-        res.status(upstreamRes.status);
-        res.setHeader('Content-Type', upstreamRes.headers.get('content-type') || 'text/event-stream');
-        res.setHeader('Cache-Control', 'no-cache');
-        res.setHeader('Connection', 'keep-alive');
-        res.setHeader('x-replaylab-run-id', runId);
-
-        const acc: StreamAccumulator = {
-          assistantText: '',
-          toolCallsMap: new Map(),
-          promptTokens: 0,
-          completionTokens: 0,
-          totalTokens: 0,
-          finishReason: null,
-          streamError: null,
-        };
-
-        const reader = upstreamRes.body.getReader();
-        const decoder = new TextDecoder();
-        let lineBuffer = '';
-        let clientAborted = false;
-
-        res.on('close', () => {
-          if (!res.writableEnded) {
-            clientAborted = true;
-            reader.cancel().catch(() => {});
-          }
-        });
-
-        try {
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            if (!res.writableEnded) {
-              res.write(value);
-            }
-            lineBuffer += decoder.decode(value, { stream: true });
-            const lines = lineBuffer.split('\n');
-            lineBuffer = lines.pop() ?? '';
-            for (const line of lines) {
-              accumulateSseChunk(line, acc);
-            }
-          }
-          if (lineBuffer.trim()) {
-            accumulateSseChunk(lineBuffer, acc);
-          }
-        } catch (streamErr) {
-          acc.streamError =
-            streamErr instanceof Error ? streamErr.message : String(streamErr);
-        } finally {
-          if (!res.writableEnded) {
-            res.end();
-          }
-
-          const latencyMs = Date.now() - startedAt;
+    await handleProxyForward({
+      req,
+      res,
+      store,
+      config,
+      endpointPath: '/chat/completions',
+      upstreamPayload: body,
+      storedRequestBody: body,
+      messages: body.messages,
+      model: body.model,
+      isStreaming: Boolean(body.stream),
+      parseJsonOutcome: parseChatJsonOutcome,
+      nonJsonErrorMessage: 'Upstream returned non-JSON payload for chat completion.',
+      streamAdapter: {
+        processLine: (line) => accumulateChatSseLine(line, acc),
+        finalize: () => {
           const toolCalls = Array.from(acc.toolCallsMap.values());
-          const fallbackPrompt = approximateTokenCount(JSON.stringify(body.messages));
-          const fallbackCompletion = approximateTokenCount(
-            acc.assistantText + JSON.stringify(toolCalls)
-          );
-          const promptTokens = acc.promptTokens || fallbackPrompt;
-          const completionTokens = acc.completionTokens || fallbackCompletion;
-          const totalTokens = acc.totalTokens || promptTokens + completionTokens;
-
-          const errMsg =
-            acc.streamError || (clientAborted ? 'Client closed stream mid-response' : null);
-
-          store.appendStep({
-            runId,
-            stepIndex: nextStepIndex,
-            kind: errMsg ? 'error' : 'llm',
-            model: body.model,
-            statusCode: errMsg ? 499 : upstreamRes.status,
-            latencyMs,
-            promptTokens,
-            completionTokens,
-            totalTokens,
-            requestHeaders: rawHeaders,
-            requestBody: body,
+          return {
+            assistantText: acc.assistantText,
+            toolCalls,
+            promptTokens: acc.promptTokens,
+            completionTokens: acc.completionTokens,
+            totalTokens: acc.totalTokens,
+            streamError: acc.streamError,
             responseBody: {
               streamed: true,
               finish_reason: acc.finishReason,
               assistant_text: acc.assistantText,
               tool_calls: toolCalls,
             },
-            assistantText: acc.assistantText || null,
-            toolCalls,
-            errorMessage: errMsg,
-            streamed: true,
-          });
-        }
-        return;
-      }
+          };
+        },
+      },
+    });
+  });
 
-      // Non-streaming or non-2xx upstream response
-      const rawText = await upstreamRes.text();
-      const latencyMs = Date.now() - startedAt;
-
-      let parsedJson: Record<string, unknown> | null = null;
-      let parseFailed = false;
-      try {
-        parsedJson = JSON.parse(rawText) as Record<string, unknown>;
-      } catch {
-        parseFailed = true;
-      }
-
-      let assistantText: string | null = null;
-      let toolCalls: ToolCall[] = [];
-      let promptTokens = 0;
-      let completionTokens = 0;
-      let totalTokens = 0;
-      let errorMessage: string | null = null;
-
-      if (!upstreamRes.ok) {
-        const errObj = parsedJson?.error as Record<string, unknown> | undefined;
-        errorMessage = errObj?.message
-          ? String(errObj.message)
-          : `Upstream HTTP ${upstreamRes.status}: ${rawText.slice(0, 240)}`;
-      } else if (parseFailed || !parsedJson) {
-        errorMessage = 'Upstream returned non-JSON payload for chat completion.';
-      } else {
-        const choices = Array.isArray(parsedJson.choices)
-          ? (parsedJson.choices as Array<Record<string, unknown>>)
-          : [];
-        const msg = (choices[0]?.message || {}) as Record<string, unknown>;
-        if (typeof msg.content === 'string') {
-          assistantText = msg.content;
-        }
-        if (Array.isArray(msg.tool_calls)) {
-          toolCalls = msg.tool_calls as ToolCall[];
-        }
-        const usage = (parsedJson.usage || {}) as Record<string, unknown>;
-        promptTokens = Number(usage.prompt_tokens || 0);
-        completionTokens = Number(usage.completion_tokens || 0);
-        totalTokens = Number(usage.total_tokens || promptTokens + completionTokens);
-      }
-
-      store.appendStep({
-        runId,
-        stepIndex: nextStepIndex,
-        kind: errorMessage ? 'error' : 'llm',
-        model: body.model,
-        statusCode: upstreamRes.status,
-        latencyMs,
-        promptTokens,
-        completionTokens,
-        totalTokens,
-        requestHeaders: rawHeaders,
-        requestBody: body,
-        responseBody: parsedJson ?? { raw: rawText.slice(0, 2000) },
-        assistantText,
-        toolCalls,
-        errorMessage,
-        streamed: false,
-      });
-
-      res.setHeader('x-replaylab-run-id', runId);
-      res.status(upstreamRes.status);
-      if (parsedJson) {
-        res.json(parsedJson);
-      } else {
-        res.send(rawText);
-      }
-    } catch (networkErr) {
-      const latencyMs = Date.now() - startedAt;
-      const message =
-        networkErr instanceof Error ? networkErr.message : String(networkErr);
-
-      store.appendStep({
-        runId,
-        stepIndex: nextStepIndex,
-        kind: 'error',
-        model: body.model,
-        statusCode: 502,
-        latencyMs,
-        promptTokens: 0,
-        completionTokens: 0,
-        totalTokens: 0,
-        requestHeaders: rawHeaders,
-        requestBody: body,
-        responseBody: null,
-        assistantText: null,
-        toolCalls: [],
-        errorMessage: `Upstream connection failed: ${message}`,
-        streamed: false,
-      });
-
-      res.setHeader('x-replaylab-run-id', runId);
-      res.status(502).json({
+  router.post('/responses', async (req: Request, res: Response) => {
+    const body = req.body as ResponsesRequestBody | undefined;
+    if (
+      !body ||
+      typeof body.model !== 'string' ||
+      (typeof body.input !== 'string' && !Array.isArray(body.input))
+    ) {
+      res.status(400).json({
         error: {
-          message: `Replaylab proxy error contacting upstream: ${message}`,
-          type: 'replaylab_upstream_error',
+          message: 'Invalid OpenAI responses request: expected "model" and "input".',
+          type: 'invalid_request_error',
         },
       });
+      return;
     }
+
+    const normalizedMessages = normalizeResponsesInputToMessages(body);
+    const storedRequestBody: ChatCompletionRequest = {
+      ...body,
+      model: body.model,
+      messages: normalizedMessages,
+    };
+    const acc = createResponsesStreamAccumulator();
+
+    await handleProxyForward({
+      req,
+      res,
+      store,
+      config,
+      endpointPath: '/responses',
+      upstreamPayload: body,
+      storedRequestBody,
+      messages: normalizedMessages,
+      model: body.model,
+      isStreaming: Boolean(body.stream),
+      parseJsonOutcome: (parsedJson) => ({
+        ...extractResponsesOutput(parsedJson),
+        errorMessage: null,
+      }),
+      nonJsonErrorMessage: 'Upstream returned non-JSON payload for responses API.',
+      streamAdapter: {
+        processLine: (line) => accumulateResponsesSseLine(line, acc),
+        finalize: () => {
+          const toolCalls = Array.from(acc.toolCallsByKey.values());
+          return {
+            assistantText: acc.assistantText,
+            toolCalls,
+            promptTokens: acc.promptTokens,
+            completionTokens: acc.completionTokens,
+            totalTokens: acc.totalTokens,
+            streamError: acc.streamError,
+            responseBody: {
+              streamed: true,
+              api: 'responses',
+              output_text: acc.assistantText,
+              tool_calls: toolCalls,
+            },
+          };
+        },
+      },
+    });
   });
 
   return router;
