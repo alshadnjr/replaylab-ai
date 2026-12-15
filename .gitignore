@@ -14,3 +14,5 @@ data
 coverage
 *.log
 .agents/
+.vercel
+.env*

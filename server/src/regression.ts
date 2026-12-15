@@ -90,9 +90,16 @@ export function exportTestSpecToDisk(
 
 export function loadTestSpecsFromDisk(
   testsDir: string,
-  legacyTestsDir?: string
+  ...extraDirs: Array<string | undefined>
 ): RegressionTestSpec[] {
-  const dirs = [testsDir, ...(legacyTestsDir && legacyTestsDir !== testsDir ? [legacyTestsDir] : [])];
+  const seenDirs = new Set<string>();
+  const dirs: string[] = [];
+  for (const dir of [testsDir, ...extraDirs]) {
+    if (dir && !seenDirs.has(dir)) {
+      seenDirs.add(dir);
+      dirs.push(dir);
+    }
+  }
   const bySlug = new Map<string, RegressionTestSpec>();
 
   for (const dir of dirs) {
@@ -118,21 +125,23 @@ export function loadTestSpecsFromDisk(
 export function removeTestSpecFromDisk(
   testsDir: string,
   slug: string,
-  legacyTestsDir?: string
+  ...extraDirs: Array<string | undefined>
 ): void {
-  const candidates = [
-    path.join(testsDir, `${slug}.replaylab-test.json`),
-    path.join(testsDir, `${slug}.rewind-test.json`),
-    ...(legacyTestsDir
-      ? [
-          path.join(legacyTestsDir, `${slug}.replaylab-test.json`),
-          path.join(legacyTestsDir, `${slug}.rewind-test.json`),
-        ]
-      : []),
-  ];
+  const candidates: string[] = [];
+  for (const dir of [testsDir, ...extraDirs]) {
+    if (!dir) continue;
+    candidates.push(
+      path.join(dir, `${slug}.replaylab-test.json`),
+      path.join(dir, `${slug}.rewind-test.json`)
+    );
+  }
   for (const filePath of candidates) {
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
+    try {
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+    } catch {
+      // Ignore read-only deployment bundle paths (e.g., EROFS on serverless /var/task)
     }
   }
 }

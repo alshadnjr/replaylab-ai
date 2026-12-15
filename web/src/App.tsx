@@ -32,9 +32,12 @@ export default function App() {
   const [demoLoading, setDemoLoading] = useState(false);
   const [tests, setTests] = useState<RegressionTestListItem[]>([]);
   const [loadingTests, setLoadingTests] = useState(false);
+  const [isServerless, setIsServerless] = useState(false);
   const [replayStepIndex, setReplayStepIndex] = useState<number | null>(null);
   const [saveTestTarget, setSaveTestTarget] = useState<{
     stepIndex: number;
+    overrideRunId?: string;
+    overrideRunName?: string;
     overrideMessages?: ChatMessage[];
     overrideModel?: string;
   } | null>(null);
@@ -89,6 +92,10 @@ export default function App() {
   useEffect(() => {
     void fetchRuns();
     void fetchTests();
+    replaylabApi
+      .getHealth()
+      .then((h) => setIsServerless(Boolean(h.serverless)))
+      .catch(() => {});
   }, [fetchRuns, fetchTests]);
 
   useEffect(() => {
@@ -160,7 +167,10 @@ export default function App() {
 
   const hasDemoRuns = useMemo(() => runs.some((r) => r.source === 'demo'), [runs]);
   const selectedStep = detail?.steps.find((s) => s.stepIndex === selectedStepIndex) ?? detail?.steps[0];
-  const proxyBaseUrl = `${window.location.protocol}//${window.location.hostname}:4100/v1`;
+  const proxyBaseUrl =
+    window.location.port === '4101'
+      ? `${window.location.protocol}//${window.location.hostname}:4100/v1`
+      : `${window.location.origin}/v1`;
 
   const handleDeleteRun = async (id: string) => {
     try {
@@ -226,6 +236,20 @@ export default function App() {
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         proxyBaseUrl={proxyBaseUrl}
       />
+
+      {isServerless && (
+        <div
+          style={{
+            borderColor: 'var(--rl-border)',
+            backgroundColor: 'var(--rl-warn-soft)',
+            color: 'var(--rl-warn)',
+          }}
+          className="border-b px-4 py-1.5 font-mono text-[11px]"
+        >
+          Hosted Serverless Preview: traces and custom tests live in ephemeral instance{' '}
+          <code>/tmp</code> storage. Run locally via CLI for persistent SQLite storage.
+        </div>
+      )}
 
       {toast && (
         <div
@@ -339,6 +363,8 @@ export default function App() {
             setSelectedRunId(cmp.replayedRun.id);
             setSaveTestTarget({
               stepIndex: cmp.replayedStep.stepIndex,
+              overrideRunId: cmp.replayedRun.id,
+              overrideRunName: cmp.replayedRun.name,
               overrideMessages: cmp.replayedStep.requestBody?.messages,
               overrideModel: cmp.replayedRun.model,
             });
@@ -350,6 +376,8 @@ export default function App() {
         <SaveTestModal
           detail={detail}
           stepIndex={saveTestTarget.stepIndex}
+          overrideRunId={saveTestTarget.overrideRunId}
+          overrideRunName={saveTestTarget.overrideRunName}
           overrideMessages={saveTestTarget.overrideMessages}
           overrideModel={saveTestTarget.overrideModel}
           onClose={() => setSaveTestTarget(null)}

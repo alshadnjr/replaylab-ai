@@ -6,6 +6,8 @@ import { replaylabApi } from '../api';
 interface SaveTestModalProps {
   detail: RunDetail;
   stepIndex: number;
+  overrideRunId?: string;
+  overrideRunName?: string;
   overrideMessages?: ChatMessage[];
   overrideModel?: string;
   onClose: () => void;
@@ -25,11 +27,15 @@ const ASSERTION_OPTIONS: Array<{ type: AssertionType; label: string; needsValue:
 export function SaveTestModal({
   detail,
   stepIndex,
+  overrideRunId,
+  overrideRunName,
   overrideMessages,
   overrideModel,
   onClose,
   onSaved,
 }: SaveTestModalProps) {
+  const targetRunId = overrideRunId || detail.run.id;
+  const targetRunName = overrideRunName || detail.run.name;
   const anchorStep =
     detail.steps[stepIndex]?.kind === 'tool_stub'
       ? detail.steps.slice(stepIndex + 1).find((s) => s.kind !== 'tool_stub') ||
@@ -37,9 +43,9 @@ export function SaveTestModal({
         detail.steps[stepIndex]
       : detail.steps[stepIndex];
 
-  const [name, setName] = useState(`${detail.run.name.replace(/\s*\[Replay.*\]/, '')} Regression`);
+  const [name, setName] = useState(`${targetRunName.replace(/\s*\[Replay.*\]/, '')} Regression`);
   const [description, setDescription] = useState(
-    `CI regression check generated from ${detail.run.id} (step ${stepIndex + 1})`
+    `CI regression check generated from ${targetRunId} (step ${stepIndex + 1})`
   );
   const [exportToDisk, setExportToDisk] = useState(true);
   const [assertions, setAssertions] = useState<AssertionRule[]>([
@@ -85,7 +91,7 @@ export function SaveTestModal({
         overrideMessages ||
         anchorStep?.requestBody?.messages || [{ role: 'user', content: detail.run.name }];
       const res = await replaylabApi.saveAsTest({
-        runId: detail.run.id,
+        runId: targetRunId,
         stepIndex,
         name,
         description,

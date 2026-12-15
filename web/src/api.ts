@@ -15,6 +15,7 @@ export interface HealthResponse {
   port: number;
   upstreamConfigured: boolean;
   upstreamBaseUrl: string;
+  serverless?: boolean;
 }
 
 export interface RegressionTestListItem {

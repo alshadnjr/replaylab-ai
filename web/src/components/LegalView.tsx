@@ -106,8 +106,10 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
                 <code className="font-mono text-[11px]">
                   .replaylab/tests/*.replaylab-test.json
                 </code>{' '}
-                on your local filesystem when export is enabled. Your browser stores only your theme
-                preference (<code className="font-mono text-[11px]">replaylab-theme</code>) in{' '}
+                on your local filesystem when export is enabled (or in ephemeral serverless{' '}
+                <code className="font-mono text-[11px]">/tmp</code> storage during hosted Vercel
+                previews). Your browser stores only your theme preference (
+                <code className="font-mono text-[11px]">replaylab-theme</code>) in{' '}
                 <code className="font-mono text-[11px]">localStorage</code>.
               </p>
             </section>

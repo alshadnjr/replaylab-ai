@@ -71,6 +71,7 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
       port: config.port,
       upstreamConfigured: Boolean(config.upstreamApiKey),
       upstreamBaseUrl: config.upstreamBaseUrl,
+      serverless: Boolean(config.serverless),
     });
   });
 
@@ -140,7 +141,11 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
     const dbTests = store.listRegressionTests();
     const bySlug = new Map(dbTests.map((t) => [t.spec.slug, t]));
 
-    for (const diskSpec of loadTestSpecsFromDisk(config.testsDir, config.legacyTestsDir)) {
+    for (const diskSpec of loadTestSpecsFromDisk(
+      config.testsDir,
+      config.bundledTestsDir,
+      config.legacyTestsDir
+    )) {
       if (!bySlug.has(diskSpec.slug)) {
         store.saveRegressionTest(diskSpec);
         bySlug.set(diskSpec.slug, { spec: diskSpec, lastResults: null });
@@ -193,7 +198,11 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
 
     const dbTests = store.listRegressionTests();
     const bySlug = new Map(dbTests.map((t) => [t.spec.slug, t.spec]));
-    for (const diskSpec of loadTestSpecsFromDisk(config.testsDir, config.legacyTestsDir)) {
+    for (const diskSpec of loadTestSpecsFromDisk(
+      config.testsDir,
+      config.bundledTestsDir,
+      config.legacyTestsDir
+    )) {
       if (!bySlug.has(diskSpec.slug)) {
         store.saveRegressionTest(diskSpec);
         bySlug.set(diskSpec.slug, diskSpec);
@@ -232,7 +241,12 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
       return;
     }
     if (existing) {
-      removeTestSpecFromDisk(config.testsDir, existing.spec.slug, config.legacyTestsDir);
+      removeTestSpecFromDisk(
+        config.testsDir,
+        existing.spec.slug,
+        config.bundledTestsDir,
+        config.legacyTestsDir
+      );
     }
     res.json({ deleted: true });
   });

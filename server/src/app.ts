@@ -23,14 +23,20 @@ export function createApp(config: ReplaylabConfig, customStore?: ReplaylabStore)
 
   const app = express();
 
+  const allowedOrigins = [
+    'http://127.0.0.1:4101',
+    'http://localhost:4101',
+    `http://${config.host}:${config.port}`,
+    `http://localhost:${config.port}`,
+    ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+    ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
+      : []),
+  ];
+
   app.use(
     cors({
-      origin: [
-        'http://127.0.0.1:4101',
-        'http://localhost:4101',
-        `http://${config.host}:${config.port}`,
-        `http://localhost:${config.port}`,
-      ],
+      origin: allowedOrigins,
     })
   );
   app.use(express.json({ limit: '10mb' }));
