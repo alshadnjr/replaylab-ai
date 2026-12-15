@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentRun, ChatMessage, ReplayComparison, RunDetail } from '@replaylab-ai/shared';
+import { normalizeSearchQuery } from '@replaylab-ai/shared';
 import { replaylabApi, type RegressionTestListItem } from './api';
+import { ConfirmModal } from './components/ConfirmModal';
 import { HeaderBar, type AppTab } from './components/HeaderBar';
 import { LegalView } from './components/LegalView';
 import { OverviewView } from './components/OverviewView';
@@ -42,6 +44,13 @@ export default function App() {
     overrideModel?: string;
   } | null>(null);
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<
+    | { kind: 'delete-run'; runId: string; label: string }
+    | { kind: 'delete-test'; testSlug: string; label: string }
+    | { kind: 'clear-demo' }
+    | null
+  >(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -63,7 +72,7 @@ export default function App() {
       const res = await replaylabApi.listRuns({
         status: statusFilter,
         source: sourceFilter,
-        q: searchQuery,
+        q: normalizeSearchQuery(searchQuery),
       });
       setRuns(res.runs);
       setSelectedRunId((prev) => {
@@ -134,6 +143,8 @@ export default function App() {
         target?.tagName === 'TEXTAREA' ||
         target?.tagName === 'SELECT';
 
+      if (confirmAction) return;
+
       if (e.key === '/' && !inInput) {
         e.preventDefault();
         setActiveTab('runs');
@@ -163,7 +174,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stepsCount, detail, replayStepIndex, saveTestTarget, selectedStepIndex, activeTab]);
+  }, [stepsCount, detail, replayStepIndex, saveTestTarget, selectedStepIndex, activeTab, confirmAction]);
 
   const hasDemoRuns = useMemo(() => runs.some((r) => r.source === 'demo'), [runs]);
   const selectedStep = detail?.steps.find((s) => s.stepIndex === selectedStepIndex) ?? detail?.steps[0];
@@ -172,15 +183,55 @@ export default function App() {
       ? `${window.location.protocol}//${window.location.hostname}:4100/v1`
       : `${window.location.origin}/v1`;
 
-  const handleDeleteRun = async (id: string) => {
+  const requestDeleteRun = useCallback(
+    (id: string) => {
+      const target = runs.find((r) => r.id === id);
+      setConfirmAction({ kind: 'delete-run', runId: id, label: target?.name || id });
+    },
+    [runs]
+  );
+
+  const requestDeleteTest = useCallback(
+    (slug: string) => {
+      const target = tests.find((t) => t.spec.slug === slug);
+      setConfirmAction({
+        kind: 'delete-test',
+        testSlug: slug,
+        label: target?.spec.name || slug,
+      });
+    },
+    [tests]
+  );
+
+  const handleConfirmAction = useCallback(async () => {
+    if (!confirmAction) return;
+    setConfirmBusy(true);
     try {
-      await replaylabApi.deleteRun(id);
-      showToast('ok', `Deleted run ${id}`);
-      await fetchRuns();
+      if (confirmAction.kind === 'delete-run') {
+        await replaylabApi.deleteRun(confirmAction.runId);
+        showToast('ok', `Deleted run ${confirmAction.runId}`);
+        await fetchRuns();
+      } else if (confirmAction.kind === 'delete-test') {
+        await replaylabApi.deleteTest(confirmAction.testSlug);
+        showToast('ok', `Removed test ${confirmAction.testSlug}`);
+        await fetchTests();
+      } else if (confirmAction.kind === 'clear-demo') {
+        setDemoLoading(true);
+        try {
+          await replaylabApi.clearDemo();
+          showToast('ok', 'Cleared sample failure traces');
+          await fetchRuns();
+        } finally {
+          setDemoLoading(false);
+        }
+      }
+      setConfirmAction(null);
     } catch (err) {
-      showToast('err', err instanceof Error ? err.message : 'Delete failed');
+      showToast('err', err instanceof Error ? err.message : 'Action failed');
+    } finally {
+      setConfirmBusy(false);
     }
-  };
+  }, [confirmAction, fetchRuns, fetchTests, showToast]);
 
   const handleReplayComplete = useCallback(
     async (comparison: ReplayComparison) => {
@@ -203,19 +254,6 @@ export default function App() {
     }
   }, [fetchRuns, fetchTests, showToast]);
 
-  const handleClearDemo = useCallback(async () => {
-    setDemoLoading(true);
-    try {
-      await replaylabApi.clearDemo();
-      await fetchRuns();
-      showToast('ok', 'Cleared sample failure traces');
-    } catch (err) {
-      showToast('err', err instanceof Error ? err.message : 'Failed to clear sample traces');
-    } finally {
-      setDemoLoading(false);
-    }
-  }, [fetchRuns, showToast]);
-
   return (
     <div
       style={{
@@ -231,7 +269,7 @@ export default function App() {
         hasDemoRuns={hasDemoRuns}
         demoLoading={demoLoading}
         onLoadDemo={() => void handleLoadDemo()}
-        onClearDemo={() => void handleClearDemo()}
+        onClearDemo={() => setConfirmAction({ kind: 'clear-demo' })}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         proxyBaseUrl={proxyBaseUrl}
@@ -269,7 +307,7 @@ export default function App() {
                   color: 'var(--rl-err)',
                 }
           }
-          className="fixed bottom-4 right-4 z-50 rounded-[3px] border px-3.5 py-2 font-mono text-xs font-medium"
+          className="rl-toast-enter fixed bottom-4 right-4 z-50 rounded-[3px] border px-3.5 py-2 font-mono text-xs font-medium"
         >
           {toast.text}
         </div>
@@ -300,7 +338,7 @@ export default function App() {
               selectedStepIndex={selectedStepIndex}
               onSelectStep={setSelectedStepIndex}
               onSelectParentRun={setSelectedRunId}
-              onDeleteRun={handleDeleteRun}
+              onDeleteRun={requestDeleteRun}
               onOpenReplay={(idx) => setReplayStepIndex(idx)}
               onOpenSaveTest={(idx) => setSaveTestTarget({ stepIndex: idx })}
             />
@@ -323,11 +361,7 @@ export default function App() {
               `Regression run: ${summary.passed} passed, ${summary.failed} failed`
             );
           }}
-          onDeleteTest={async (id) => {
-            await replaylabApi.deleteTest(id);
-            await fetchTests();
-            showToast('ok', `Removed test ${id}`);
-          }}
+          onDeleteTest={requestDeleteTest}
         />
       )}
 
@@ -390,6 +424,33 @@ export default function App() {
               'ok',
               exportedPath ? `Saved & exported test ${slug}` : `Saved test ${slug}`
             );
+          }}
+        />
+      )}
+
+      {confirmAction && (
+        <ConfirmModal
+          title={
+            confirmAction.kind === 'delete-run'
+              ? 'Delete Trace Run'
+              : confirmAction.kind === 'delete-test'
+                ? 'Delete CI Regression Test'
+                : 'Clear Labelled Sample Data'
+          }
+          message={
+            confirmAction.kind === 'delete-run'
+              ? `Permanently delete trace "${confirmAction.label}" (${confirmAction.runId}) and all recorded steps from local storage?`
+              : confirmAction.kind === 'delete-test'
+                ? `Remove regression test "${confirmAction.label}" (${confirmAction.testSlug}) from SQLite and disk?`
+                : 'Remove all seeded labelled sample runs from local storage? Any live captured traces remain untouched.'
+          }
+          confirmLabel={
+            confirmAction.kind === 'clear-demo' ? 'Clear Samples' : 'Delete Permanently'
+          }
+          busy={confirmBusy}
+          onConfirm={() => void handleConfirmAction()}
+          onCancel={() => {
+            if (!confirmBusy) setConfirmAction(null);
           }}
         />
       )}

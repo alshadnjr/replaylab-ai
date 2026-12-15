@@ -67,7 +67,7 @@ export function HeaderBar({
           color: active ? 'var(--rl-ink)' : 'var(--rl-muted)',
           borderColor: active ? 'var(--rl-border-strong)' : 'transparent',
         }}
-        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2.5 py-1 text-xs font-medium hover:text-[var(--rl-ink)]"
+        className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:text-[var(--rl-ink)]"
       >
         {icon}
         <span>{label}</span>
@@ -99,7 +99,7 @@ export function HeaderBar({
         <button
           type="button"
           onClick={() => onTabChange('overview')}
-          className="flex shrink-0 items-center gap-2 whitespace-nowrap text-left"
+          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center gap-2 whitespace-nowrap text-left"
         >
           <span
             style={{
@@ -159,7 +159,7 @@ export function HeaderBar({
             borderColor: 'var(--rl-border)',
             color: 'var(--rl-ink)',
           }}
-          className="inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1 font-mono text-[11px] hover:border-[var(--rl-accent)]"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-[3px] border px-3 py-1.5 font-mono text-[11px] hover:border-[var(--rl-accent)]"
         >
           <span className="text-[var(--rl-muted)]">baseURL:</span>
           <span style={{ color: 'var(--rl-accent)' }} className="font-medium">
@@ -182,7 +182,7 @@ export function HeaderBar({
               backgroundColor: 'var(--rl-warn-soft)',
               color: 'var(--rl-warn)',
             }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2.5 py-1 text-xs font-medium hover:bg-[var(--rl-hover)] disabled:opacity-50"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-hover)] disabled:opacity-50"
           >
             <Database size={13} aria-hidden="true" />
             <span>{demoLoading ? 'Updating...' : 'Clear Samples'}</span>
@@ -197,7 +197,7 @@ export function HeaderBar({
               backgroundColor: 'var(--rl-elevated)',
               color: 'var(--rl-ink)',
             }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2.5 py-1 text-xs font-medium hover:bg-[var(--rl-hover)] disabled:opacity-50"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-hover)] disabled:opacity-50"
           >
             <Database size={13} aria-hidden="true" />
             <span>{demoLoading ? 'Loading...' : 'Load Samples'}</span>
@@ -215,7 +215,7 @@ export function HeaderBar({
               backgroundColor: 'var(--rl-elevated)',
               color: 'var(--rl-ink)',
             }}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[3px] border hover:bg-[var(--rl-hover)]"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[3px] border hover:bg-[var(--rl-hover)]"
           >
             <Question size={14} aria-hidden="true" />
           </button>
@@ -226,7 +226,7 @@ export function HeaderBar({
                 backgroundColor: 'var(--rl-elevated)',
                 color: 'var(--rl-ink)',
               }}
-              className="absolute right-0 mt-1.5 w-64 rounded-[4px] border p-3 text-xs"
+              className="rl-panel-enter absolute right-0 mt-1.5 w-64 rounded-[4px] border p-3 text-xs"
             >
               <div className="mb-2 font-semibold">Keyboard Shortcuts</div>
               <dl className="space-y-1.5 font-mono text-[11px]">
@@ -280,7 +280,7 @@ export function HeaderBar({
             backgroundColor: 'var(--rl-elevated)',
             color: 'var(--rl-ink)',
           }}
-          className="inline-flex h-7 items-center gap-1 rounded-[3px] border px-2 font-mono text-[11px] hover:bg-[var(--rl-hover)]"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-[3px] border px-3 font-mono text-[11px] hover:bg-[var(--rl-hover)]"
         >
           {theme === 'dark' ? <Sun size={13} aria-hidden="true" /> : <Moon size={13} aria-hidden="true" />}
           <span className="hidden sm:inline">{theme === 'dark' ? 'Off-White' : 'Charcoal'}</span>

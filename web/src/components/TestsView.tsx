@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Check, Copy, Flask, Key, Play, Terminal, Trash } from '@phosphor-icons/react';
+import { normalizeApiKeyInput } from '@replaylab-ai/shared';
 import type { RegressionTestListItem } from '../api';
 
 interface TestsViewProps {
   tests: RegressionTestListItem[];
   loading: boolean;
   onRunTests: (mode: 'offline' | 'live', optionalKey?: string) => Promise<void>;
-  onDeleteTest: (id: string) => Promise<void>;
+  onDeleteTest: (id: string) => void | Promise<void>;
 }
 
 export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsViewProps) {
@@ -17,7 +18,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
   const handleRun = async (mode: 'offline' | 'live') => {
     setRunningMode(mode);
     try {
-      await onRunTests(mode, tempKey);
+      await onRunTests(mode, normalizeApiKeyInput(tempKey));
     } finally {
       setRunningMode(null);
     }
@@ -35,7 +36,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
 
   return (
     <main style={{ backgroundColor: 'var(--rl-bg)' }} className="flex-1 overflow-y-auto p-4 sm:p-5">
-      <div className="mx-auto max-w-5xl space-y-4">
+      <div className="rl-panel-enter mx-auto max-w-5xl space-y-4">
         <div
           style={{
             borderColor: 'var(--rl-border)',
@@ -66,7 +67,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                 onClick={copyCli}
                 aria-label="Copy CI regression command"
                 style={{ color: 'var(--rl-muted)' }}
-                className="ml-1 inline-flex items-center"
+                className="ml-1 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px]"
               >
                 {copiedCli ? (
                   <Check size={12} aria-hidden="true" />
@@ -88,7 +89,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                   backgroundColor: 'var(--rl-elevated)',
                   color: 'var(--rl-ink)',
                 }}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3.5 py-2 text-xs font-medium disabled:opacity-50"
               >
                 <Play size={13} aria-hidden="true" />
                 <span>{runningMode === 'offline' ? 'Checking...' : 'Run Offline Baselines'}</span>
@@ -101,7 +102,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                   backgroundColor: 'var(--rl-accent)',
                   color: 'var(--rl-accent-ink)',
                 }}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-3.5 py-2 text-xs font-medium disabled:opacity-50"
               >
                 <Play size={13} weight="fill" aria-hidden="true" />
                 <span>{runningMode === 'live' ? 'Running Live...' : 'Run Live Against LLM'}</span>
@@ -122,7 +123,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                   backgroundColor: 'var(--rl-elevated)',
                   color: 'var(--rl-ink)',
                 }}
-                className="w-60 rounded-[2px] border px-2 py-1 font-mono text-[11px]"
+                className="min-h-[44px] w-60 rounded-[2px] border px-2.5 py-2 font-mono text-[11px]"
               />
             </div>
           </div>
@@ -238,7 +239,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                       onClick={() => onDeleteTest(spec.slug)}
                       aria-label={`Delete test ${spec.name}`}
                       style={{ color: 'var(--rl-muted)' }}
-                      className="rounded-[2px] p-1.5"
+                      className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[2px]"
                     >
                       <Trash size={14} aria-hidden="true" />
                     </button>

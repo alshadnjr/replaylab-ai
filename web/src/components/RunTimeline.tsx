@@ -128,7 +128,7 @@ export function RunTimeline({
                   type="button"
                   onClick={() => onSelectParentRun(run.parentRunId!)}
                   style={{ color: 'var(--rl-accent)' }}
-                  className="inline-flex items-center gap-1 underline"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 underline"
                 >
                   <GitBranch size={12} aria-hidden="true" />
                   <span>
@@ -149,7 +149,7 @@ export function RunTimeline({
                 color: 'var(--rl-accent-ink)',
                 borderColor: 'var(--rl-accent)',
               }}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-accent-hover)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3.5 py-2 text-xs font-medium hover:bg-[var(--rl-accent-hover)]"
             >
               <Flask size={13} aria-hidden="true" />
               <span>Turn into CI Test</span>
@@ -163,7 +163,7 @@ export function RunTimeline({
                 borderColor: 'var(--rl-border-strong)',
                 color: 'var(--rl-ink)',
               }}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-hover)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3.5 py-2 text-xs font-medium hover:bg-[var(--rl-hover)]"
             >
               <ArrowCounterClockwise size={13} aria-hidden="true" />
               <span>Replay from Step {selectedStepIndex + 1}</span>
@@ -178,7 +178,7 @@ export function RunTimeline({
                 borderColor: 'var(--rl-border)',
                 color: 'var(--rl-muted)',
               }}
-              className="inline-flex items-center justify-center rounded-[3px] border p-1.5 hover:border-[var(--rl-err)] hover:text-[var(--rl-err)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[3px] border hover:border-[var(--rl-err)] hover:text-[var(--rl-err)]"
             >
               <Trash size={14} aria-hidden="true" />
             </button>
@@ -245,7 +245,7 @@ export function RunTimeline({
                     backgroundColor: selected ? 'var(--rl-elevated)' : 'var(--rl-surface)',
                     borderColor: selected ? 'var(--rl-accent)' : 'var(--rl-border)',
                   }}
-                  className="flex w-full items-center justify-between gap-3 rounded-[3px] border px-3 py-1.5 text-left hover:bg-[var(--rl-hover)]"
+                  className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[3px] border px-3 py-2 text-left hover:bg-[var(--rl-hover)]"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span

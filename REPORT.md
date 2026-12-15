@@ -60,28 +60,54 @@ Ran both **Hallmark static lint** (`node .agents/skills/hallmark/scripts/sloplin
 
 All automated checks and headless Chromium checks ran cleanly after final edits:
 
-- **Hallmark `sloplint`:** Reduced from `44 FAIL, 36 REFLEX, 5 WARN` to **`19 FAIL, 17 REFLEX, 2 WARN`** across `14` files (the `19` remaining FAIL items are exclusively Gate 20 Hallmark stamp absence and Gate 48 `.dark` CSS custom property declarations required by `DESIGN.md`; `17` REFLEX entries are Gate 64 developer telemetry monospace formatting).
+- **Hallmark `sloplint`:** **`19 FAIL, 17 REFLEX, 2 WARN`** across `15` files (the `19` remaining FAIL items are exclusively Gate 20 Hallmark stamp absence and Gate 48 `.dark` CSS custom property declarations required by `DESIGN.md`; `17` REFLEX entries are Gate 64 developer telemetry monospace formatting).
 - `npm run lint` (`eslint shared/src server/src server/tests web/src`): PASS (0 errors, 0 warnings)
 - `npm run typecheck` (builds `@replaylab-ai/shared` first, then checks `shared`, `server`, `web`): PASS
-- `npm test` (`tsx --test tests/*.test.ts`): **6 passed, 0 failed** (proxy capture/redaction/streaming, safe tool-stubbed replay, Save as Test + legacy `.rewind-test.json`, demo mode, full E2E flow `record -> view -> replay -> save as test -> CLI test`, legacy `data/rewind.db` auto-migration)
+- `npm test` (`tsx --test tests/*.test.ts`): **11 passed, 0 failed** (proxy capture/redaction/streaming, safe tool-stubbed replay, Save as Test + legacy `.rewind-test.json`, demo mode, full E2E flow `record -> view -> replay -> save as test -> CLI test`, legacy `data/rewind.db` auto-migration, plus Postel normalizer helpers and multi-token store search filtering)
 - `npm run test:regressions` (`node server/dist/cli.js test --offline`): **1 passed, 0 failed** (`[Sample] Refund Agent Strict JSON Contract`)
-- `npm run build`: PASS (`web/dist`: `0.99 kB` HTML, `15.96 kB` CSS, `384.42 kB` JS / `105.34 kB` gzip)
-- **Playwright Chromium Re-Screenshot & DOM Audit** (18 checks across desktop `1440x900` and mobile `390x844` in both Off-White and Charcoal themes for `Traces`, `Overview`, `CI Tests`, `Privacy`, `Terms`, `Replay Diff`, and `Save Test`):
+- `npm run build`: PASS (`web/dist`: `0.99 kB` HTML, `16.56 kB` CSS, `390.31 kB` JS / `106.59 kB` gzip)
+- **Playwright Chromium Audit & Re-Screenshot** (`19` DOM audits across desktop `1440x900` and mobile `390x844` in both Off-White and Charcoal themes for `Traces`, `Overview`, `CI Tests`, `Privacy`, `Terms`, `Replay Diff`, `Save Test`, and `Delete Confirm` modals):
   - Console errors: `0`
   - Uncaught page errors: `0`
   - Failed HTTP requests (`>= 400`): `0`
-  - Horizontal overflow (`scrollWidth > innerWidth + 1`): `0` across all 18 views
+  - Horizontal overflow (`scrollWidth > innerWidth + 1`): `0` across all `19` views/modals
   - Text contrast below `4.5:1`: `0`
+  - Interactive hit areas below `44x44px` (`button`, `a[href]`, `select`, text/number/password `input`, `role="tab"`, and wrapped checkbox `<label>`): `0` across all `19` views/modals
   - `DO NOT USE` DOM checks (`box-shadow`, `backdrop-filter`, gradients, forbidden fonts, `border-radius > 4.5px`, pure `#000`/`#fff` backgrounds): `0` violations
+  - Keyboard accessibility verified: `Tab` focus shows `2px solid` outline ring, `/` focuses `#run-search`, `k` / `j` step backward/forward through `RunTimeline`, `t` toggles Off-White/Charcoal theme, `r` opens Replay modal, and `Escape` closes Replay modal
+  - Postel + Anticipation verified: messy search `"  refund   JSON  "` normalizes to `"refund JSON"` and matches both sample and forked runs (`2` results); `Delete run` opens `ConfirmModal` where `Cancel` preserves count and `Delete Permanently` removes the trace
+  - `prefers-reduced-motion: reduce` verified: computed `.rl-panel-enter` `animationDuration` drops to `0.01ms`
   - End-to-end UI flow (`Refund Support Agent` -> `Replay from Step 3` -> `Run Replay` -> `Turn Fixed Run into CI Test` -> `Save CI Regression Test` -> `Run Offline Baselines`): PASS (`2` tests passing)
-  - Updated screenshots saved in `docs/screenshot-overview-light.png`, `docs/screenshot-timeline.png`, and `docs/screenshot-replay-diff.png` and visually inspected in both desktop and mobile light/dark captures.
-- **Secret & banned-pattern scan:** `0` secret keys or `.env` / `*.db` files tracked; `0` matches for `lucide-react`, em dashes, checkmark bullets, or emojis across `web/`, `server/`, `shared/`, and docs.
+  - Updated screenshots saved in `docs/screenshot-overview-light.png`, `docs/screenshot-timeline.png`, and `docs/screenshot-replay-diff.png` and visually inspected in desktop and mobile Off-White/Charcoal captures.
+- **Secret & banned-pattern scan:** Verified via `git grep` prior to push (`0` secret keys or `.env` / `*.db` files tracked; `0` matches for `lucide-react`, em dashes, checkmark bullets, or emojis).
 
 ---
 
-## 5. Open Problems & Notes
+## 5. UX Laws & Motion Choices Applied
 
-1. **GitHub repository name:** The remote repository slug remains `alshadnjr/rewind-agent` because repository renames were not performed on GitHub; cloning instructions point to branch `redesign`.
-2. **Vercel hosted preview:** Live URL `https://replaylab-ai.vercel.app` runs commit `9a1487a` cleanly with ephemeral `/tmp` storage; redeploying from `redesign` (`vercel --prod`) will publish the latest Hallmark/Unslop polish edits when desired.
-3. **21st.dev Magic MCP:** Not connected in the active IDE environment, so component lookup via Magic MCP was skipped.
-4. **Live LLM execution coverage:** Automated proxy/replay tests exercise local mock OpenAI HTTP servers and offline baseline snapshots unless a user supplies `OPENAI_API_KEY`.
+All seven UX laws and restrained functional motion rules are documented in `DESIGN.md` and enforced in `shared/src/normalize.ts`, `server/src/db.ts`, `server/src/api.ts`, `web/src/index.css`, `web/src/components/ConfirmModal.tsx`, and the workbench components:
+
+1. **Fitts's Law & Hit Areas:** All primary actions, nav tabs, search/filter pills, close icons, form fields, checkbox labels, and modal action buttons use at least `44x44px` hit areas (`min-h-[44px] min-w-[44px]`), with primary step actions (`Turn into CI Test`, `Replay from Step k`) kept adjacent in the timeline header.
+2. **Hick's Law:** Progressive disclosure splits raw JSON/headers into an explicit second tab (`Trace View` vs `Raw JSON & Headers`) and separates primary workflow views (`Traces`, `CI Tests`, `Overview`, `Privacy`, `Terms`).
+3. **Miller's Law:** Trace details chunk into short labelled message cards (`System`, `User`, `Assistant`, `Tool`), and regression tests group into per-spec cards with bounded assertion pills.
+4. **Doherty Threshold:** Static structural skeleton placeholders render immediately while runs or step details load, and search filtering / keyboard navigation respond in-memory or against local SQLite well under `400ms`.
+5. **Postel's Law:** Shared normalizers (`normalizeSearchQuery`, `normalizeApiKeyInput`, `normalizeModelName`, `normalizeBoundedNumber` in `@replaylab-ai/shared`) accept outer whitespace, repeated spaces, wrapped quotes, and `Authorization: Bearer ...` prefixes while keeping SQLite and upstream API calls strict and clean. Multi-token search splits normalized words with `AND` matching so messy non-adjacent keywords still locate traces.
+6. **Jakob's Law:** Familiar IDE debugger shortcuts (`/`, `j`/`k`, `r`, `t`, `Escape`), header tabs, search-left / timeline-right master-detail split, and side-by-side / unified line diffs.
+7. **Frequency of Use & Anticipation:** High-frequency inspection/replay shortcuts are one key or click away; destructive actions (`Delete Trace Run`, `Delete CI Regression Test`, `Clear Labelled Sample Data`) require explicit confirmation through `ConfirmModal` (defaulting initial keyboard focus to `Cancel`).
+8. **Functional Motion & Reduced Motion:** Restrained `150ms`-`160ms` `cubic-bezier(0.4, 0, 0.2, 1)` ease-in-out entry fades (`rl-panel-enter`, `rl-toast-enter`) stage newly opened panels, dialogs, and status toasts without hover animations, drops, bounces, or arcs. Under `@media (prefers-reduced-motion: reduce)`, animation and transition durations collapse to `0.01ms`.
+
+---
+
+## 6. What Works, What Doesn't & Unverified Items
+
+### Working
+- Full local-first capture proxy (`/v1/chat/completions`), SQLite persistence + auto-migration from legacy `data/rewind.db`, secret redaction before write, step-k tool-stubbed replay (never executing real tool functions), side-by-side & line diff, 1-click `.replaylab/tests/*.replaylab-test.json` export, CLI/CI offline & live runner, and labelled sample failures.
+- All desktop (`1440x900`) and mobile (`390x844`) views in Off-White and Charcoal themes, `>= 44x44px` hit areas, keyboard shortcuts, confirmation modals, Postel normalization, and reduced-motion support.
+
+### Known Constraints / Doesn't Apply
+- **GitHub repository name:** Remote slug remains `alshadnjr/rewind-agent` (repository renames were not performed on GitHub; clone instructions reference branch `redesign`).
+- **21st.dev Magic MCP:** Not connected in the active IDE environment, so skipped.
+
+### Unverified in Live External Environment
+- **Vercel hosted preview (`https://replaylab-ai.vercel.app`):** Currently serves earlier commit `9a1487a` (with ephemeral `/tmp` storage); running `vercel --prod` from updated `redesign` is needed to publish these latest UX/Motion/Postel changes live.
+- **Live upstream LLM API responses:** Automated test suites verify local mock OpenAI HTTP servers and offline baseline snapshots (`--offline`); live upstream provider execution requires a user-supplied `OPENAI_API_KEY`.

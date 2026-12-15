@@ -15,7 +15,12 @@ import type {
   StepKind,
   ToolCall,
 } from '@replaylab-ai/shared';
-import { redactHeaders, redactPayload, redactString } from '@replaylab-ai/shared';
+import {
+  normalizeSearchQuery,
+  redactHeaders,
+  redactPayload,
+  redactString,
+} from '@replaylab-ai/shared';
 import { estimateCostUsd } from './pricing.js';
 
 export interface InsertRunInput {
@@ -292,8 +297,9 @@ export class ReplaylabStore {
         if (filter.source && filter.source !== 'all' && run.source !== filter.source) {
           return false;
         }
-        if (filter.q && filter.q.trim()) {
-          const needle = filter.q.trim().toLowerCase();
+        const normalizedQuery = normalizeSearchQuery(filter.q);
+        if (normalizedQuery) {
+          const tokens = normalizedQuery.toLowerCase().split(' ').filter(Boolean);
           const hay = [
             run.id,
             run.name,
@@ -303,7 +309,7 @@ export class ReplaylabStore {
           ]
             .join(' ')
             .toLowerCase();
-          return hay.includes(needle);
+          return tokens.every((token) => hay.includes(token));
         }
         return true;
       });

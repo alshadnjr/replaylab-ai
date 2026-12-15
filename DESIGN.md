@@ -11,7 +11,7 @@
 - **Research (`ui-ux-pro-max`):** Dense App Shell (`density 8/10`) optimized for scan speed, tabular numbers, clear keyboard hierarchy, and light/dark accessibility contrast (`>= 4.5:1`).
 - **Direction (`frontend-design`):** Disciplined monochrome engineering workbench inspired by the structural hierarchy of Linear, Sentry, Raycast, and Stripe Docs (no copied layouts or branding). Run timeline, diff comparison, and "Turn failed run into CI test" control lead every screen.
 - **Overview (`design-taste-frontend`, overview surface):** Direct hero headline ("Turn a failed agent run into a CI test."), immediate action buttons (`Open Debugger`, `Load Sample Failures`), setup commands, and factual competitor matrix (zero 3-card grids, zero pricing tiers, zero fake testimonials, zero gradient bloat).
-- **Polish & Review (`impeccable` & `web-design-guidelines`):** Full keyboard navigation (`j`, `k`, `r`, `t`, `/`), `focus-visible` outlines, skeleton loaders during async fetches, `tabular-nums` alignment, and responsive single-column collapse below `1024px`.
+- **Polish & Audits (`impeccable`, `hallmark`, `unslop`, `web-design-guidelines`, `ponytail`):** Full keyboard navigation (`j`, `k`, `r`, `t`, `/`, `Esc`), `focus-visible` outlines, skeleton loaders during async fetches, `tabular-nums` alignment, minimum `44x44px` interactive hit targets, destructive confirmations, Postel input normalization, and responsive collapse below `1024px`.
 
 ---
 
@@ -50,20 +50,32 @@ Two neutral themes with **no pure `#FFFFFF`**, **no pitch `#000000`**, **no purp
 
 ## 3. Typography & Geometry
 
-- **Sans:** `'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif`
+- **Sans:** `'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif` (minimum `11px` functional labels, sentence case)
 - **Mono:** `'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace` (`font-variant-numeric: tabular-nums` on durations, token counts, step indices, HTTP status codes)
 - **Corner Radius Scale:** Strictly sharp `2px` to `4px` (`2px` badges/bars/indicators, `3px` buttons/inputs/rows, `4px` panels/modals). Zero pill buttons or soft rounded cards.
 - **Borders & Elevation:** `1px` solid hairline borders only. Zero drop shadows, zero translucent blur (`liquid glass`), zero gradients.
-- **Icons:** `@phosphor-icons/react` (`14px`–`16px` crisp stroke icons). Zero Lucide icons and zero emojis.
-- **Motion:** Instant color changes on hover; crisp `:focus-visible` `2px` accent outline. Zero bounce, lift, scale, or hover animations.
+- **Icons:** `@phosphor-icons/react` (`14px` to `16px` crisp stroke icons). Zero Lucide icons and zero emojis.
 
 ---
 
-## 4. Application Navigation & Information Architecture
+## 4. UX Laws Applied
 
-1. **Top Bar:** Brand (`Replaylab`), view tabs (`Overview`, `Traces`, `CI Tests`, `Terms & Privacy`), copyable `baseURL` (`http://127.0.0.1:4100/v1`), sample data toggle (`Load Sample Failures` / `Clear Samples`), keyboard shortcut reference (`?`), and `Off-White / Charcoal` theme toggle (`t`).
-2. **Overview Page:** Immediate positioning headline `"Turn a failed agent run into a CI test."`, primary actions, copy-ready SDK integration, documented architecture flow, and an honest feature table comparing `Replaylab AI`, `ReplayOS`, `agentrr`, `Langfuse`, and `promptfoo`.
-3. **Traces Workspace:** Two-pane split (`Runs` sidebar + `Timeline & Step Inspector`). Highlights failed runs with an obvious primary **`Turn into CI Test`** button alongside **`Replay from Step N`**.
-4. **Replay & Side-by-Side Diff Dialog:** Edit target model, temperature, and messages up to step `k`. Displays explicit recorded tool injection confirmation (`real tools are never called during replay`). Side-by-side and line diff compare original vs replayed output with direct **`Save Fixed Run as CI Test`**.
-5. **CI Tests View:** Lists tests saved in SQLite and `.replaylab/tests/*.replaylab-test.json` (plus legacy `.rewind/tests/` specs), displays assertions, runs offline baseline checks or live LLM checks, and shows CLI / GitHub Actions commands.
-6. **Terms & Privacy Views:** Draft open-source Terms of Use and truthful local-first Privacy notice detailing exact SQLite storage, pre-write secret redaction, and when outbound LLM traffic happens.
+1. **Fitts's Law & Hit Targets:** Primary actions (`Turn into CI Test`, `Run Replay`, `Open Traces Debugger`, `Save CI Regression Test`) are prominent (`min-height: 44px`), placed next to their relevant trace/diff context. Every interactive control (`button`, `input`, `select`, nav tab, filter pill, close/delete/copy button) enforces a minimum **`44x44px`** clickable/touch target (`min-h-[44px] min-w-[44px]`).
+2. **Hick's Law:** Limit primary choices per screen: `Overview` drives directly to `Traces` or `Load Sample Failures`; `Traces` separates inspect (`Trace View` default) from secondary raw JSON/redacted headers behind progressive-disclosure tabs; `Replay` defaults demo fixes sensibly while keeping custom API key overrides collapsed cleanly.
+3. **Miller's Law:** Group filters (`Status` separated from `Source` by a hairline), timeline steps (capped summary rows), and modal fields into small labelled sections (`Target Model & Temperature`, `Messages`, `Temporary Key`; `Metadata`, `Assertions`, `CI Export`).
+4. **Doherty Threshold:** Show structural skeleton loaders (`role="status" aria-busy="true"`) on initial `RunList`, `RunTimeline`, `StepInspector`, and `TestsView` fetches, plus immediate inline busy states (`Replaying...`, `Saving...`, `Checking...`) on mutations.
+5. **Postel's Law:** Inputs trim surrounding whitespace, strip pasted quotes and accidental `Bearer ` prefixes on temporary API keys, handle messy numeric strings safely without `NaN` propagation, and normalize search/filter queries while API schemas (`zod`) validate and emit strict normalized JSON.
+6. **Jakob's Law:** Standard top navigation bar (`aria-current="page"`), familiar keyboard shortcuts (`/` search focus, `j`/`k` step navigation, `r` replay, `t` theme toggle, `?` shortcut help, `Esc` dismiss modals), and standard Phosphor icon metaphors.
+7. **Frequency of Use & Anticipation:** High-frequency workflows (`Turn into CI Test`, `Replay from Step`, `j`/`k`/`r`, filter toggles) remain one click or keystroke away. Rare or destructive actions (`Delete Run`, `Delete Test`, `Clear Samples`) require an explicit confirmation dialog (`ConfirmModal`) defaulting keyboard focus to safe `Cancel`.
+
+---
+
+## 5. Restrained Motion Rules (`120-200ms` Ease-In-Out)
+
+Motion follows `NEVER USE` constraints strictly (zero hover animations, zero bouncy springs, zero animated arrows, zero `transition: all`):
+
+- **Hover & Focus:** Instant background, border, and ink switches on hover and `:focus-visible` (`2px solid var(--rl-accent)`).
+- **Pose-to-Pose Key States:** Every view defines explicit `empty`, `loading` (static skeleton), `error`, and `success` states before transitions.
+- **Staging the Focus (`rl-panel-enter`):** Modal dialogs (`ReplayModal`, `SaveTestModal`, `ConfirmModal`) and main views enter via a `160ms` `cubic-bezier(0.4, 0, 0.2, 1)` (`ease-in-out`) opacity + `4px` settle animation (`<= 200ms`), drawing attention cleanly to newly opened panels.
+- **Secondary Follow-Through (`rl-toast-enter`):** Transient status toasts enter smoothly over `150ms` `ease-in-out`.
+- **Reduced Motion Fallback:** `@media (prefers-reduced-motion: reduce)` disables all keyframe animations (`animation: none !important; transition-duration: 0.01ms !important;`).

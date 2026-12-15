@@ -104,7 +104,7 @@ export function OverviewView({
       style={{ backgroundColor: 'var(--rl-bg)' }}
       className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden"
     >
-      <div className="mx-auto w-full max-w-6xl space-y-10 px-4 py-7 sm:px-6 sm:py-10">
+      <div className="rl-panel-enter mx-auto w-full max-w-6xl space-y-10 px-4 py-7 sm:px-6 sm:py-10">
         <section className="grid min-w-0 gap-8 lg:grid-cols-12 lg:items-start">
           <div className="min-w-0 space-y-5 lg:col-span-7">
             <h1
@@ -132,7 +132,7 @@ export function OverviewView({
                   backgroundColor: 'var(--rl-accent)',
                   color: 'var(--rl-accent-ink)',
                 }}
-                className="inline-flex items-center gap-2 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium"
               >
                 <ClockCounterClockwise size={15} aria-hidden="true" />
                 <span>Open Traces Debugger</span>
@@ -147,7 +147,7 @@ export function OverviewView({
                     backgroundColor: 'var(--rl-elevated)',
                     color: 'var(--rl-ink)',
                   }}
-                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-[3px] border px-4 py-2 text-xs font-medium"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-[3px] border px-4 py-2 text-xs font-medium"
                 >
                   <Flask size={15} aria-hidden="true" />
                   <span>Inspect CI Tests ({testCount})</span>
@@ -162,7 +162,7 @@ export function OverviewView({
                     backgroundColor: 'var(--rl-elevated)',
                     color: 'var(--rl-ink)',
                   }}
-                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-[3px] border px-4 py-2 text-xs font-medium disabled:opacity-50"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-[3px] border px-4 py-2 text-xs font-medium disabled:opacity-50"
                 >
                   <Database size={15} aria-hidden="true" />
                   <span>{demoLoading ? 'Seeding Samples...' : 'Load Sample Failures'}</span>
@@ -197,7 +197,7 @@ export function OverviewView({
                   type="button"
                   onClick={handleCopySnippet}
                   style={{ color: 'var(--rl-muted)' }}
-                  className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] hover:underline"
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-[2px] px-2.5 font-mono text-[11px] hover:underline"
                 >
                   {copiedSnippet ? (
                     <Check size={12} style={{ color: 'var(--rl-ok)' }} aria-hidden="true" />
@@ -418,18 +418,18 @@ export function OverviewView({
             to <code className="font-mono text-[11px]">127.0.0.1</code> by default and includes
             labelled offline sample runs for evaluation.
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onOpenPrivacy}
-              className="underline hover:text-[var(--rl-ink)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center px-2 underline hover:text-[var(--rl-ink)]"
             >
               Privacy Policy (Draft)
             </button>
             <button
               type="button"
               onClick={onOpenTerms}
-              className="underline hover:text-[var(--rl-ink)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center px-2 underline hover:text-[var(--rl-ink)]"
             >
               Terms of Use (Draft)
             </button>

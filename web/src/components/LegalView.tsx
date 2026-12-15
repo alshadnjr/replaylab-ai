@@ -10,7 +10,7 @@ interface LegalViewProps {
 export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps) {
   return (
     <main style={{ backgroundColor: 'var(--rl-bg)' }} className="flex-1 overflow-y-auto p-4 sm:p-6">
-      <div className="mx-auto max-w-4xl space-y-5">
+      <div className="rl-panel-enter mx-auto max-w-4xl space-y-5">
         <div
           style={{
             borderColor: 'var(--rl-border)',
@@ -57,7 +57,7 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
                     }
                   : { color: 'var(--rl-muted)', borderColor: 'transparent' }
               }
-              className="rounded-[2px] border px-2.5 py-1 text-xs font-medium"
+              className="min-h-[44px] min-w-[44px] rounded-[2px] border px-3 py-2 text-xs font-medium"
             >
               Privacy (Draft)
             </button>
@@ -73,7 +73,7 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
                     }
                   : { color: 'var(--rl-muted)', borderColor: 'transparent' }
               }
-              className="rounded-[2px] border px-2.5 py-1 text-xs font-medium"
+              className="min-h-[44px] min-w-[44px] rounded-[2px] border px-3 py-2 text-xs font-medium"
             >
               Terms (Draft)
             </button>
@@ -235,7 +235,7 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
               backgroundColor: 'var(--rl-surface)',
               color: 'var(--rl-ink)',
             }}
-            className="rounded-[3px] border px-3 py-1.5 text-xs font-medium"
+            className="min-h-[44px] min-w-[44px] rounded-[3px] border px-4 py-2 text-xs font-medium"
           >
             Back to Traces Debugger
           </button>

@@ -68,7 +68,7 @@ export function RunList({
             type="button"
             onClick={onRetry}
             aria-label="Refresh runs"
-            className="inline-flex items-center gap-1 rounded-[2px] px-1.5 py-0.5 text-xs text-[var(--rl-muted)] hover:bg-[var(--rl-hover)] hover:text-[var(--rl-ink)]"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-[2px] px-2.5 text-xs text-[var(--rl-muted)] hover:bg-[var(--rl-hover)] hover:text-[var(--rl-ink)]"
           >
             <ArrowsClockwise size={12} aria-hidden="true" />
             <span>Refresh</span>
@@ -95,7 +95,7 @@ export function RunList({
               borderColor: 'var(--rl-border)',
               color: 'var(--rl-ink)',
             }}
-            className="w-full rounded-[3px] border py-1.5 pl-8 pr-2.5 text-xs placeholder:text-[var(--rl-muted)] focus:border-[var(--rl-accent)]"
+            className="min-h-[44px] w-full rounded-[3px] border py-2 pl-8 pr-2.5 text-xs placeholder:text-[var(--rl-muted)] focus:border-[var(--rl-accent)]"
           />
         </div>
 
@@ -112,7 +112,7 @@ export function RunList({
                   borderColor: active ? 'var(--rl-accent)' : 'var(--rl-border)',
                   color: active ? 'var(--rl-accent)' : 'var(--rl-muted)',
                 }}
-                className="rounded-[2px] border px-2 py-0.5 text-[11px] capitalize hover:text-[var(--rl-ink)]"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] border px-2.5 text-[11px] capitalize hover:text-[var(--rl-ink)]"
               >
                 {status}
               </button>
@@ -120,7 +120,7 @@ export function RunList({
           })}
           <span
             style={{ borderColor: 'var(--rl-border)' }}
-            className="mx-0.5 h-3 border-l"
+            className="mx-0.5 h-4 border-l"
             aria-hidden="true"
           />
           {(['all', 'proxy', 'replay', 'demo'] as const).map((src) => {
@@ -135,7 +135,7 @@ export function RunList({
                   borderColor: active ? 'var(--rl-border-strong)' : 'var(--rl-border)',
                   color: active ? 'var(--rl-ink)' : 'var(--rl-muted)',
                 }}
-                className="rounded-[2px] border px-2 py-0.5 text-[11px] capitalize hover:text-[var(--rl-ink)]"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] border px-2.5 text-[11px] capitalize hover:text-[var(--rl-ink)]"
               >
                 {src === 'demo' ? 'sample' : src}
               </button>
@@ -198,7 +198,7 @@ export function RunList({
                 backgroundColor: 'var(--rl-err)',
                 color: 'var(--rl-bg)',
               }}
-              className="mt-2 rounded-[3px] px-2.5 py-1 font-medium"
+              className="mt-2 min-h-[44px] min-w-[44px] rounded-[3px] px-3 py-2 font-medium"
             >
               Retry
             </button>
@@ -227,7 +227,7 @@ export function RunList({
                 backgroundColor: 'var(--rl-accent)',
                 color: 'var(--rl-accent-ink)',
               }}
-              className="mt-3 inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-accent-hover)]"
+              className="mt-3 inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium hover:bg-[var(--rl-accent-hover)]"
             >
               <Database size={13} aria-hidden="true" />
               <span>Load Sample Failures</span>

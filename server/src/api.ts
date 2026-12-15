@@ -1,7 +1,14 @@
 import type { Request, Response, Router } from 'express';
 import express from 'express';
 import { z } from 'zod';
-import type { AssertionRule, ChatMessage, ReplayPayload } from '@replaylab-ai/shared';
+import {
+  normalizeApiKeyInput,
+  normalizeModelName,
+  normalizeSearchQuery,
+  type AssertionRule,
+  type ChatMessage,
+  type ReplayPayload,
+} from '@replaylab-ai/shared';
 import type { ReplaylabConfig } from './config.js';
 import type { ReplaylabStore } from './db.js';
 import { executeReplay, type ReplayError } from './replay.js';
@@ -77,9 +84,9 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
 
   router.get('/runs', (req: Request, res: Response) => {
     const runs = store.listRuns({
-      status: typeof req.query.status === 'string' ? req.query.status : undefined,
-      source: typeof req.query.source === 'string' ? req.query.source : undefined,
-      q: typeof req.query.q === 'string' ? req.query.q : undefined,
+      status: typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : undefined,
+      source: typeof req.query.source === 'string' ? req.query.source.trim().toLowerCase() : undefined,
+      q: typeof req.query.q === 'string' ? normalizeSearchQuery(req.query.q) : undefined,
     });
     res.json({ runs });
   });
@@ -109,8 +116,9 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
       return;
     }
 
-    const upstreamKey =
-      req.header('x-replaylab-upstream-key') || req.header('x-rewind-upstream-key');
+    const upstreamKey = normalizeApiKeyInput(
+      req.header('x-replaylab-upstream-key') || req.header('x-rewind-upstream-key')
+    );
     const upstreamUrlHeader =
       req.header('x-replaylab-upstream-url') || req.header('x-rewind-upstream-url');
     const upstreamBaseUrl =
@@ -166,9 +174,9 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
       const spec = createTestSpecFromRun(store, {
         runId: parsed.data.runId,
         stepIndex: parsed.data.stepIndex,
-        name: parsed.data.name,
-        description: parsed.data.description,
-        model: parsed.data.model,
+        name: parsed.data.name.trim(),
+        description: parsed.data.description.trim(),
+        model: normalizeModelName(parsed.data.model, 'gpt-4o-mini'),
         messages: parsed.data.messages as ChatMessage[],
         assertions: parsed.data.assertions as AssertionRule[],
         exportToDisk: parsed.data.exportToDisk,
@@ -187,8 +195,9 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
 
   router.post('/tests/run', async (req: Request, res: Response) => {
     const mode = req.body?.mode === 'live' ? 'live' : 'offline';
-    const upstreamKey =
-      req.header('x-replaylab-upstream-key') || req.header('x-rewind-upstream-key');
+    const upstreamKey = normalizeApiKeyInput(
+      req.header('x-replaylab-upstream-key') || req.header('x-rewind-upstream-key')
+    );
     const upstreamUrlHeader =
       req.header('x-replaylab-upstream-url') || req.header('x-rewind-upstream-url');
     const upstreamBaseUrl =

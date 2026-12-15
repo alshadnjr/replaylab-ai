@@ -9,6 +9,11 @@ import {
   X,
 } from '@phosphor-icons/react';
 import type { ChatMessage, ReplayComparison, RunDetail } from '@replaylab-ai/shared';
+import {
+  normalizeApiKeyInput,
+  normalizeBoundedNumber,
+  normalizeModelName,
+} from '@replaylab-ai/shared';
 import { replaylabApi } from '../api';
 import { RunStatusBadge } from './StatusBadges';
 
@@ -75,16 +80,19 @@ export function ReplayModal({
     setRunning(true);
     setError(null);
     try {
+      const cleanedKey = normalizeApiKeyInput(tempApiKey);
+      const normalizedModel = normalizeModelName(model, anchorStep?.model || detail.run.model);
+      const normalizedTemperature = normalizeBoundedNumber(temperature, { min: 0, max: 2 });
       const result = await replaylabApi.replayRun(
         detail.run.id,
         {
           fromStepIndex,
-          model,
-          temperature: Number.isNaN(Number(temperature)) ? undefined : Number(temperature),
+          model: normalizedModel,
+          temperature: normalizedTemperature,
           editedMessages: messages,
-          simulateDemoFix: detail.run.source === 'demo' && !tempApiKey.trim() && simulateDemoFix,
+          simulateDemoFix: detail.run.source === 'demo' && !cleanedKey && simulateDemoFix,
         },
-        tempApiKey
+        cleanedKey
       );
       setComparison(result);
       onReplayComplete(result);
@@ -109,7 +117,7 @@ export function ReplayModal({
           backgroundColor: 'var(--rl-elevated)',
           color: 'var(--rl-ink)',
         }}
-        className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[4px] border"
+        className="rl-panel-enter flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[4px] border"
       >
         <div
           style={{ borderColor: 'var(--rl-border)' }}
@@ -135,7 +143,7 @@ export function ReplayModal({
             onClick={onClose}
             aria-label="Close replay modal"
             style={{ color: 'var(--rl-muted)' }}
-            className="rounded-[2px] p-1.5"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px]"
           >
             <X size={16} aria-hidden="true" />
           </button>
@@ -187,7 +195,7 @@ export function ReplayModal({
                     backgroundColor: 'var(--rl-elevated)',
                     color: 'var(--rl-ink)',
                   }}
-                  className="w-full rounded-[3px] border px-3 py-1.5 font-mono text-xs"
+                  className="min-h-[44px] w-full rounded-[3px] border px-3 py-2 font-mono text-xs"
                 />
                 <datalist id="replaylab-models">
                   {COMMON_MODELS.map((m) => (
@@ -214,7 +222,7 @@ export function ReplayModal({
                     backgroundColor: 'var(--rl-elevated)',
                     color: 'var(--rl-ink)',
                   }}
-                  className="w-full rounded-[3px] border px-3 py-1.5 font-mono text-xs tabular-nums"
+                  className="min-h-[44px] w-full rounded-[3px] border px-3 py-2 font-mono text-xs tabular-nums"
                 />
               </label>
             </div>
@@ -289,15 +297,15 @@ export function ReplayModal({
                     backgroundColor: 'var(--rl-elevated)',
                     color: 'var(--rl-ink)',
                   }}
-                  className="w-full rounded-[2px] border px-2.5 py-1.5 font-mono text-xs"
+                  className="min-h-[44px] w-full rounded-[2px] border px-3 py-2 font-mono text-xs"
                 />
               </label>
 
-              {detail.run.source === 'demo' && !tempApiKey.trim() && (
+              {detail.run.source === 'demo' && !normalizeApiKeyInput(tempApiKey) && (
                 <label
                   htmlFor="replay-simulate-demo"
                   style={{ color: 'var(--rl-ink)' }}
-                  className="flex items-center gap-2 text-xs"
+                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs"
                 >
                   <input
                     id="replay-simulate-demo"
@@ -306,6 +314,7 @@ export function ReplayModal({
                     checked={simulateDemoFix}
                     onChange={(e) => setSimulateDemoFix(e.target.checked)}
                     style={{ accentColor: 'var(--rl-accent)' }}
+                    className="h-5 w-5"
                   />
                   <span>
                     Simulate sample fix offline (no API key needed, labelled as sample)
@@ -337,7 +346,7 @@ export function ReplayModal({
                   backgroundColor: 'var(--rl-surface)',
                   color: 'var(--rl-ink)',
                 }}
-                className="rounded-[3px] border px-3 py-1.5 text-xs font-medium"
+                className="min-h-[44px] min-w-[44px] rounded-[3px] border px-4 py-2 text-xs font-medium"
               >
                 Cancel
               </button>
@@ -349,7 +358,7 @@ export function ReplayModal({
                   backgroundColor: 'var(--rl-accent)',
                   color: 'var(--rl-accent-ink)',
                 }}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 py-1.5 text-xs font-medium disabled:opacity-50"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium disabled:opacity-50"
               >
                 <Play size={13} weight="fill" aria-hidden="true" />
                 <span>{running ? 'Replaying...' : 'Run Replay'}</span>
@@ -451,7 +460,7 @@ export function ReplayModal({
                             }
                           : { color: 'var(--rl-muted)' }
                       }
-                      className="whitespace-nowrap rounded-[2px] px-2 py-0.5 font-mono text-[11px] font-medium"
+                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] px-3 font-mono text-[11px] font-medium"
                     >
                       Side-by-Side
                     </button>
@@ -466,7 +475,7 @@ export function ReplayModal({
                             }
                           : { color: 'var(--rl-muted)' }
                       }
-                      className="whitespace-nowrap rounded-[2px] px-2 py-0.5 font-mono text-[11px] font-medium"
+                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] px-3 font-mono text-[11px] font-medium"
                     >
                       Line Diff
                     </button>
@@ -571,7 +580,7 @@ export function ReplayModal({
                       backgroundColor: 'var(--rl-accent)',
                       color: 'var(--rl-accent-ink)',
                     }}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] px-3.5 py-1.5 text-xs font-medium"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium"
                   >
                     <Flask size={13} aria-hidden="true" />
                     <span>Turn Fixed Run into CI Test</span>

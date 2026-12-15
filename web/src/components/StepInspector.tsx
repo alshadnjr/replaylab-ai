@@ -130,7 +130,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   }
                 : { color: 'var(--rl-muted)', borderColor: 'transparent' }
             }
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 text-xs font-medium"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-3 py-2 text-xs font-medium"
           >
             <ChatText size={13} aria-hidden="true" />
             <span>Trace View</span>
@@ -149,7 +149,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   }
                 : { color: 'var(--rl-muted)', borderColor: 'transparent' }
             }
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 text-xs font-medium"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-3 py-2 text-xs font-medium"
           >
             <Code size={13} aria-hidden="true" />
             <span>Raw JSON &amp; Headers</span>
@@ -176,7 +176,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   copyText('req', JSON.stringify(step.requestBody?.messages || [], null, 2))
                 }
                 style={{ color: 'var(--rl-muted)' }}
-                className="inline-flex items-center gap-1 text-[11px] hover:underline"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 px-2 text-xs hover:underline"
               >
                 {copiedId === 'req' ? (
                   <Check size={12} aria-hidden="true" />
@@ -288,7 +288,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   )
                 }
                 style={{ color: 'var(--rl-muted)' }}
-                className="inline-flex items-center gap-1 text-[11px] hover:underline"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 px-2 text-xs hover:underline"
               >
                 {copiedId === 'res' ? (
                   <Check size={12} aria-hidden="true" />
