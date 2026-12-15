@@ -21,6 +21,14 @@ import {
 } from './regression.js';
 import { seedDemoData } from './demo.js';
 
+const ToolStubOverrideSchema = z
+  .object({
+    toolName: z.string().trim().min(1).max(160),
+    output: z.string().max(200_000),
+    preset: z.enum(['custom', 'timeout', 'rate_limit', 'malformed_payload']).optional(),
+  })
+  .strict();
+
 const ReplayBodySchema = z.object({
   fromStepIndex: z.number().int().min(0),
   model: z.string().min(1).optional(),
@@ -38,6 +46,7 @@ const ReplayBodySchema = z.object({
     .optional(),
   responseFormat: z.any().optional(),
   simulateDemoFix: z.boolean().optional(),
+  toolStubOverrides: z.array(ToolStubOverrideSchema).max(32).optional(),
 });
 
 const SaveTestBodySchema = z.object({
