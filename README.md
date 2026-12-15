@@ -64,7 +64,7 @@ client = OpenAI(
 
 ```text
 Agent (OpenAI SDK / Python / curl)
-   |  POST /v1/chat/completions (baseURL -> 127.0.0.1:4100/v1)
+   |  POST /v1/chat/completions | POST /v1/responses (baseURL -> 127.0.0.1:4100/v1)
    v
 Replaylab Proxy (Express, bound to 127.0.0.1)
    |-- Correlates multi-turn runs via x-replaylab-run-id (or legacy x-rewind-run-id) + message prefixes
@@ -81,7 +81,7 @@ Replaylab Proxy (Express, bound to 127.0.0.1)
 
 ### Core Capabilities
 
-1. **Zero-SDK OpenAI Proxy (`POST /v1/chat/completions`, `GET /v1/models`)**: Captures JSON and SSE `stream: true` turns, multi-turn `tool_calls`, HTTP errors, and mid-stream drops.
+1. **Zero-SDK OpenAI Proxy (`POST /v1/chat/completions`, `POST /v1/responses`, `GET /v1/models`)**: Captures JSON and SSE `stream: true` turns, multi-turn `tool_calls`, `function_call` / `function_call_output` loops, HTTP errors, upstream timeouts, and mid-stream drops.
 2. **Pre-Storage Secret Redaction & Loopback Binding**: Binds to `127.0.0.1` by default and masks API keys, cookies, and authorization headers before saving SQLite records or exported test specs.
 3. **Dense Run Timeline & Keyboard Navigation**: Filter runs by status or source, inspect raw redacted headers and tool stubs, switch between Off-White and Charcoal themes (`t`), step through turns (`j` / `k`), search (`/`), and open Replay (`r`).
 4. **Safe Step-K Time-Travel Replay & Diff**: Fork any run at Step `k`, modify messages, model, or temperature, automatically inject recorded tool outputs without executing live tools, and verify fixes side-by-side.
@@ -141,7 +141,8 @@ npm run build
 
 ## Roadmap
 
-- [ ] Support Anthropic Messages API (`/v1/messages`) and OpenAI Responses API (`/v1/responses`) passthrough
+- [x] Support OpenAI Responses API (`/v1/responses`) passthrough
+- [ ] Support Anthropic Messages API (`/v1/messages`) passthrough
 - [ ] Editable custom tool stub overrides directly inside the Replay modal
 - [ ] Sanitized trace bundle export/import (`.replaylab-bundle.json`) for issue attachments
 - [ ] JSON schema preset builder inside the CI Test modal
