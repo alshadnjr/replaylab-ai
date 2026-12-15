@@ -150,6 +150,57 @@ export interface DiffLine {
   text: string;
 }
 
+export type ToolStubPreset = 'custom' | 'timeout' | 'rate_limit' | 'malformed_payload';
+
+export const TOOL_STUB_PRESETS: Record<
+  Exclude<ToolStubPreset, 'custom'>,
+  { label: string; output: string }
+> = {
+  timeout: {
+    label: 'Timeout',
+    output: JSON.stringify(
+      {
+        error: {
+          code: 'ETIMEDOUT',
+          message: 'Tool execution timed out after 10000ms (simulated stub override)',
+        },
+      },
+      null,
+      2
+    ),
+  },
+  rate_limit: {
+    label: 'Rate Limit',
+    output: JSON.stringify(
+      {
+        error: {
+          code: 429,
+          message: 'Upstream tool rate limit exceeded; retry after 60s (simulated stub override)',
+        },
+      },
+      null,
+      2
+    ),
+  },
+  malformed_payload: {
+    label: 'Malformed Payload',
+    output: '{"orderId":"ORD-9041","status":"truncated_payload',
+  },
+};
+
+export interface ToolStubOverride {
+  toolName: string;
+  output: string;
+  preset?: ToolStubPreset;
+}
+
+export interface ModifiedToolStubSummary {
+  toolName: string;
+  originalOutput: string;
+  overriddenOutput: string;
+  preset?: ToolStubPreset;
+}
+
 export interface ReplayPayload {
   fromStepIndex: number;
   model?: string;
@@ -157,6 +208,7 @@ export interface ReplayPayload {
   editedMessages?: ChatMessage[];
   responseFormat?: unknown;
   simulateDemoFix?: boolean;
+  toolStubOverrides?: ToolStubOverride[];
 }
 
 export interface ReplayComparison {
@@ -170,6 +222,7 @@ export interface ReplayComparison {
   tokenDelta: number;
   latencyDeltaMs: number;
   injectedToolStubs: RecordedToolStub[];
+  modifiedToolStubs?: ModifiedToolStubSummary[];
 }
 
 export interface ReplaylabBundle {
