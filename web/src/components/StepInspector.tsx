@@ -130,7 +130,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   }
                 : { color: 'var(--rl-muted)', borderColor: 'transparent' }
             }
-            className="inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-xs font-medium"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 text-xs font-medium"
           >
             <ChatText size={13} aria-hidden="true" />
             <span>Trace View</span>
@@ -149,10 +149,10 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   }
                 : { color: 'var(--rl-muted)', borderColor: 'transparent' }
             }
-            className="inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-xs font-medium"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 text-xs font-medium"
           >
             <Code size={13} aria-hidden="true" />
-            <span>Raw JSON &amp; Redacted Headers</span>
+            <span>Raw JSON &amp; Headers</span>
           </button>
         </div>
       </div>
@@ -167,10 +167,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
             className="rounded-[3px] border p-3.5"
           >
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h3
-                style={{ color: 'var(--rl-muted)' }}
-                className="font-mono text-[11px] font-semibold uppercase tracking-wider"
-              >
+              <h3 style={{ color: 'var(--rl-muted)' }} className="text-xs font-semibold">
                 {step.kind === 'tool_stub' ? 'Recorded Tool Result Input' : 'Input Messages'}
               </h3>
               <button
@@ -225,7 +222,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   >
                     <div
                       style={{ color: 'var(--rl-muted)' }}
-                      className="mb-1 flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider"
+                      className="mb-1 flex items-center justify-between font-mono text-[11px] font-medium capitalize"
                     >
                       <span>
                         {msg.role}
@@ -276,10 +273,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
             className="rounded-[3px] border p-3.5"
           >
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h3
-                style={{ color: 'var(--rl-muted)' }}
-                className="font-mono text-[11px] font-semibold uppercase tracking-wider"
-              >
+              <h3 style={{ color: 'var(--rl-muted)' }} className="text-xs font-semibold">
                 Output &amp; Tool Calls
               </h3>
               <button
@@ -384,7 +378,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
               backgroundColor: 'var(--rl-ok-soft)',
               color: 'var(--rl-ok)',
             }}
-            className="flex items-center gap-2 rounded-[2px] border px-3 py-2 font-mono text-xs"
+            className="flex items-center gap-2 rounded-[2px] border px-3 py-2 text-xs font-medium"
           >
             <ShieldCheck size={14} aria-hidden="true" />
             <span>
@@ -402,7 +396,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
             >
               <div
                 style={{ color: 'var(--rl-muted)' }}
-                className="mb-2 font-mono text-xs font-semibold"
+                className="mb-2 text-xs font-semibold"
               >
                 Redacted Request Headers &amp; Body
               </div>
@@ -426,7 +420,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
             >
               <div
                 style={{ color: 'var(--rl-muted)' }}
-                className="mb-2 font-mono text-xs font-semibold"
+                className="mb-2 text-xs font-semibold"
               >
                 Recorded Response Payload
               </div>

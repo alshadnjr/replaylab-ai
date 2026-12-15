@@ -88,7 +88,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                   backgroundColor: 'var(--rl-elevated)',
                   color: 'var(--rl-ink)',
                 }}
-                className="inline-flex items-center gap-1.5 rounded-[3px] border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
               >
                 <Play size={13} aria-hidden="true" />
                 <span>{runningMode === 'offline' ? 'Checking...' : 'Run Offline Baselines'}</span>
@@ -101,7 +101,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                   backgroundColor: 'var(--rl-accent)',
                   color: 'var(--rl-accent-ink)',
                 }}
-                className="inline-flex items-center gap-1.5 rounded-[3px] px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] px-3 py-1.5 text-xs font-medium disabled:opacity-50"
               >
                 <Play size={13} weight="fill" aria-hidden="true" />
                 <span>{runningMode === 'live' ? 'Running Live...' : 'Run Live Against LLM'}</span>
@@ -110,10 +110,12 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
             <div className="flex items-center gap-1.5">
               <Key size={12} style={{ color: 'var(--rl-muted)' }} aria-hidden="true" />
               <input
+                id="tests-upstream-key"
+                name="testsUpstreamApiKey"
                 type="password"
                 value={tempKey}
                 onChange={(e) => setTempKey(e.target.value)}
-                placeholder="Optional API key for live run..."
+                placeholder="Optional API key for live run"
                 aria-label="Optional API key for live regression run"
                 style={{
                   borderColor: 'var(--rl-border)',
@@ -191,7 +193,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                             backgroundColor: 'var(--rl-surface)',
                             color: 'var(--rl-ink)',
                           }}
-                          className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px]"
+                          className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px]"
                         >
                           {spec.model}
                         </span>
@@ -202,7 +204,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                               backgroundColor: 'var(--rl-ok-soft)',
                               color: 'var(--rl-ok)',
                             }}
-                            className="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-semibold"
+                            className="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-semibold"
                           >
                             PASS
                           </span>
@@ -214,7 +216,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                               backgroundColor: 'var(--rl-err-soft)',
                               color: 'var(--rl-err)',
                             }}
-                            className="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-semibold"
+                            className="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-semibold"
                           >
                             FAIL
                           </span>

@@ -16,7 +16,7 @@ Remote Repository: `https://github.com/alshadnjr/rewind-agent/tree/redesign`
 
 ## 2. Installed Project-Local Skills
 
-All six requested skills were installed locally inside `.agents/skills/` (project-only; tracked via `skills-lock.json`, with `.agents/` added to `.gitignore` so ~50 MB of third-party skill assets do not bloat git history):
+All skills are installed strictly project-local inside `.agents/skills/` (gitignored via `.gitignore` so large third-party skill assets do not bloat git history; `skills`-installed entries are tracked in `skills-lock.json`):
 
 1. `ui-ux-pro-max` (`nextlevelbuilder/ui-ux-pro-max-skill`, commit `8b1c526`)
 2. `frontend-design` (`anthropics/skills`, commit `c82f95b`)
@@ -24,63 +24,64 @@ All six requested skills were installed locally inside `.agents/skills/` (projec
 4. `impeccable` (`pbakaus/impeccable`, commit `41a6f56`)
 5. `web-design-guidelines` (`vercel-labs/agent-skills`, commit `18e8440`)
 6. `ponytail` (`DietrichGebert/ponytail`, commit `c018488`)
+7. `hallmark` (`nutlope/hallmark`, commit `04977e1`, installed via `npx --yes skills add nutlope/hallmark --agent antigravity -y`)
+8. `unslop` (`https://github.com/heydamir/unslop`, CC-BY-4.0 by Damir Sokolovsky `@heydamir`, copied from `skills/unslop` into `.agents/skills/unslop/` with `LICENSE` preserved)
 
-Safety note: Every `SKILL.md` and referenced script was inspected before use. Local search helper scripts were treated as read-only reference; no remote telemetry or binary installer script inside third-party skill folders was executed. Zero installation failures occurred.
+Safety note: Every `SKILL.md` and script was inspected before use. Install hooks, remote telemetry scripts, and asset installers inside `.agents/skills/` were never executed. Zero installation failures occurred.
+
+### Evaluated Without Installing (`Astryx`, `Hairline`, and 21st.dev Magic MCP)
+- **Astryx (`meta/astryx`):** Meta's MIT-licensed React 19 + StyleX design system (150+ components, CSS custom property themes, CLI `@astryxdesign/cli`, `className` interop). Does **not** fit this project because adopting Astryx replaces Replaylab's lightweight `DESIGN.md` Tailwind tokens and dense developer workbench components with a heavy prebuilt StyleX component framework and Opinionated CLI workflow.
+- **Hairline (`lucasmarkes/hairline` & `Hairline-UI/hairline-icons`):**
+  - `lucasmarkes/hairline` (MIT) renders pointer-reactive isometric SVG line illustrations (`use` / `requestAnimationFrame` motion figures + `/hairline-create` & `/hairline-adopt` skills). Does **not** fit because `DESIGN.md` and the `DO NOT USE` rules forbid pointer-reactive hero graphics, drawn SVG artwork, and hover/spring motion.
+  - `Hairline-UI/hairline-icons` (MIT) provides 16px/20px Lucide-matched UI icons via shadcn CLI (`@/components/icons/*`). Does **not** fit directly because `DESIGN.md` standardizes on `@phosphor-icons/react` (no secondary icon library mixed in) without shadcn scaffolding.
+- **21st.dev Magic MCP:** Not connected in the active MCP configuration (only `figma_figma` and `gemini-api_gemini-api-docs` are connected), so skipped cleanly.
 
 ---
 
-## 3. Summary of Changes
+## 3. Hallmark & Unslop Audit Summary & Fixes Applied
 
-### Branding, CLI & Legacy Compatibility
-- Renamed workspaces to `@replaylab-ai/shared`, `@replaylab-ai/server`, and `@replaylab-ai/web`, plus CLI bin `replaylab-ai` (keeping alias `replaylab`).
-- Moved default SQLite path to `./data/replaylab.db`, exported tests to `.replaylab/tests/*.replaylab-test.json`, headers to `x-replaylab-*`, and env vars to `REPLAYLAB_*`.
-- Kept backwards compatibility for existing local `Rewind` data:
-  - Automatically opens `./data/rewind.db` if `./data/replaylab.db` does not exist.
-  - Loads legacy `.rewind/tests/*.rewind-test.json` specs alongside `.replaylab/tests/`.
-  - Reads legacy `REWIND_*` environment variables, `x-rewind-*` proxy/replay headers, and `rewind-theme` from browser `localStorage`.
+Ran both **Hallmark static lint** (`node .agents/skills/hallmark/scripts/sloplint.mjs web/index.html web/src --genre modern-minimal --scope app`) and **Unslop audit** (`.agents/skills/unslop/references/signs.md`), keeping `DESIGN.md` and the `DO NOT USE` list strictly authoritative:
 
-### UI Redesign & Positioning (`DESIGN.md`, `web/`)
-- Swapped all icons from `lucide-react` to `@phosphor-icons/react` and removed `lucide-react` from `web/package.json`.
-- Implemented Off-White (`#F6F5F1` / `#EFECE6` / `#FAF9F5`) and Charcoal (`#141518` / `#1A1C21` / `#21242A`) themes with single steel-blue accent (`#275799` light / `#5C8EE0` dark), `IBM Plex Sans` and `IBM Plex Mono`, `1px` borders, `2px` to `4px` corners, static structural skeleton loaders, zero drop shadows, zero gradients, and zero forbidden styling or copy patterns.
-- Updated copy and UI flows to lead with **"Turn a failed agent run into a CI test."** (`OverviewView.tsx`, `RunTimeline.tsx` primary CTA **"Turn into CI Test"**, `ReplayModal.tsx` **"Turn Fixed Run into CI Test"**, `SaveTestModal.tsx`, and `TestsView.tsx`).
-- Added honest comparison table in `OverviewView.tsx` and `RESEARCH.md` / `README.md` covering **ReplayOS**, **agentrr**, **Langfuse**, and **promptfoo** from their public documentation without invented metrics.
-- Added draft **Privacy** and **Terms** views (`LegalView.tsx`) truthfully documenting local SQLite storage, automatic header/token redaction before persistence, offline sample/regression behavior, and outbound forwarding to `OPENAI_BASE_URL` when proxying or running live tests.
-- Added `server/tests/e2e-flow.test.ts` testing full end-to-end record, inspect, fork/replay without executing live external tools, Save as Test export, CLI execution, and `data/rewind.db` auto-migration.
+### Initial Hallmark / Unslop Audit Findings
+- **Typography & Case:** Uppercase tracked eyebrow (`LOCAL-FIRST AGENT DEBUGGER / REPLAYLAB-AI`) in `OverviewView.tsx`, uppercase tracked labels (`10px`-`11px`) on form fields, section subheads (`RUNS`, `EXECUTION TIMELINE`, `INPUT MESSAGES`, `OUTPUT & TOOL CALLS`), table headers, and `10px` functional tags/chips across components.
+- **Template Punctuation & Trailing Ellipses:** Middle-dot concatenation (`step · tok · ms`, `j / k step · r replay`) in `RunList.tsx` and `RunTimeline.tsx`, plus trailing ellipses (`...`) in API key / assertion input placeholders.
+- **Accessibility & Document Polish:** Missing `<meta name="description">` in `web/index.html`, missing `overflow-x: clip` on `html, body`, missing `id`/`name` attributes on inputs/selects flagged by DevTools, missing `::selection` / `scrollbar-color` token rules and `:active` / multi-channel `button:disabled` styling, and long interactive tabs/buttons lacking `whitespace-nowrap`.
+- **Overrides (Intentionally Not Changed):** Rejected Hallmark stamp headers/themes, kept `.dark` Charcoal `--rl-*` CSS token block intact (`18` Flag-48 token entries + `1` Gate-20 stamp), rejected `rounded-md`/`lg` card radii (`>4px`) and hover lift/tween animations suggested by Unslop in favor of `DESIGN.md`'s sharp `2px`-`4px` corners and instant color transitions, and retained `IBM Plex Mono` (`Gate 64` hits) strictly on telemetry metrics, IDs, token counts, latencies, models, URLs, and code views.
+
+### Fixes Applied (Strictly Fitting `DESIGN.md`)
+- `web/index.html`: Added factual `<meta name="description">`.
+- `web/src/index.css`: Added `overflow-x: clip` on `html` and `body`, `::selection` and `scrollbar-color` token styles, subtle border-color `:active` feedback (no motion/opacity hack), and distinct `button:disabled` states (`cursor: not-allowed`, muted ink/surface/border).
+- `web/src/components/OverviewView.tsx`: Removed the uppercase eyebrow above `<h1>`, added `min-w-0 break-words` on `<h1>`, switched `Debugging Lifecycle` and comparison `<th>` headers to sentence-case `IBM Plex Sans`, and added `whitespace-nowrap` to primary action buttons.
+- `web/src/components/StatusBadges.tsx`, `RunList.tsx`, `RunTimeline.tsx`, `StepInspector.tsx`, `ReplayModal.tsx`, `SaveTestModal.tsx`, `TestsView.tsx`, `HeaderBar.tsx`, `App.tsx`: Removed `uppercase tracking-*` labels in favor of sentence-case headings/labels (`>= 11px`), replaced `·` middle-dot chains with clean spaced spans (`gap-2.5`), removed placeholder ellipses (`...`), shortened `"Raw JSON & Headers"` tab label, added `whitespace-nowrap` on clickable controls, and added explicit `id` and `name` attributes across form inputs and selects.
 
 ---
 
 ## 4. Verification Results
 
-All automated checks and the headless Chromium visual audit ran cleanly after final edits:
+All automated checks and headless Chromium checks ran cleanly after final edits:
 
+- **Hallmark `sloplint`:** Reduced from `44 FAIL, 36 REFLEX, 5 WARN` to **`19 FAIL, 17 REFLEX, 2 WARN`** across `14` files (the `19` remaining FAIL items are exclusively Gate 20 Hallmark stamp absence and Gate 48 `.dark` CSS custom property declarations required by `DESIGN.md`; `17` REFLEX entries are Gate 64 developer telemetry monospace formatting).
 - `npm run lint` (`eslint shared/src server/src server/tests web/src`): PASS (0 errors, 0 warnings)
-- `npm run typecheck` (reproduces clean CI checkout by building `shared` first before checking `shared`, `server`, `web`): PASS
-- `npm test` (`tsx --test tests/*.test.ts`): **6 passed, 0 failed**
-  - Proxy multi-step loop, SSE stream teeing, redaction, and HTTP error capture: PASS
-  - Replay forks from step k, injects recorded tool stubs (`realToolHits === 0`), redacts keys, returns LCS diff: PASS
-  - Save as test redacted JSON export, legacy `.rewind-test.json` compatibility, CLI exit codes: PASS
-  - Demo mode labelled sample failures and offline simulated replay: PASS
-  - Full E2E flow (`record -> view -> replay without live tools -> save as test -> CLI test`): PASS
-  - Legacy `data/rewind.db` auto-migration test: PASS
+- `npm run typecheck` (builds `@replaylab-ai/shared` first, then checks `shared`, `server`, `web`): PASS
+- `npm test` (`tsx --test tests/*.test.ts`): **6 passed, 0 failed** (proxy capture/redaction/streaming, safe tool-stubbed replay, Save as Test + legacy `.rewind-test.json`, demo mode, full E2E flow `record -> view -> replay -> save as test -> CLI test`, legacy `data/rewind.db` auto-migration)
 - `npm run test:regressions` (`node server/dist/cli.js test --offline`): **1 passed, 0 failed** (`[Sample] Refund Agent Strict JSON Contract`)
-- `npm run build`: PASS (`web/dist`: `0.81 kB` HTML, `15.68 kB` CSS, `383.02 kB` JS / `104.98 kB` gzip)
-- Playwright Chromium Audit (18 view/theme/viewport checks across `1440x900` desktop and `390x844` mobile in both Off-White and Charcoal themes for `Traces`, `Overview`, `CI Tests`, `Privacy`, `Terms`, `Replay Diff`, and `Save Test`):
+- `npm run build`: PASS (`web/dist`: `0.99 kB` HTML, `15.96 kB` CSS, `384.42 kB` JS / `105.34 kB` gzip)
+- **Playwright Chromium Re-Screenshot & DOM Audit** (18 checks across desktop `1440x900` and mobile `390x844` in both Off-White and Charcoal themes for `Traces`, `Overview`, `CI Tests`, `Privacy`, `Terms`, `Replay Diff`, and `Save Test`):
   - Console errors: `0`
   - Uncaught page errors: `0`
-  - Unexpected failed HTTP requests (`>= 400`): `0`
+  - Failed HTTP requests (`>= 400`): `0`
   - Horizontal overflow (`scrollWidth > innerWidth + 1`): `0` across all 18 views
-  - Text elements below WCAG AA contrast (`4.5:1`): `0`
-  - Computed DOM checks (`box-shadow`, `backdrop-filter`, gradients, forbidden fonts, `border-radius > 4.5px`, pure `#000`/`#fff` backgrounds): `0` violations
+  - Text contrast below `4.5:1`: `0`
+  - `DO NOT USE` DOM checks (`box-shadow`, `backdrop-filter`, gradients, forbidden fonts, `border-radius > 4.5px`, pure `#000`/`#fff` backgrounds): `0` violations
   - End-to-end UI flow (`Refund Support Agent` -> `Replay from Step 3` -> `Run Replay` -> `Turn Fixed Run into CI Test` -> `Save CI Regression Test` -> `Run Offline Baselines`): PASS (`2` tests passing)
-- Static code & doc sweep: `0` matches for `lucide-react`, em dashes, checkmark bullets, `backdrop-blur`, `shadow-*`, `bg-gradient`, `bg-white`, `bg-black`, `text-white`, `border-l-`, `animate-pulse`, emojis, or forbidden font names across `shared/`, `server/`, `web/`, and project docs.
-- Secret scan: `0` live credentials or `.env` / `*.db` files tracked.
+  - Updated screenshots saved in `docs/screenshot-overview-light.png`, `docs/screenshot-timeline.png`, and `docs/screenshot-replay-diff.png` and visually inspected in both desktop and mobile light/dark captures.
+- **Secret & banned-pattern scan:** `0` secret keys or `.env` / `*.db` files tracked; `0` matches for `lucide-react`, em dashes, checkmark bullets, or emojis across `web/`, `server/`, `shared/`, and docs.
 
 ---
 
 ## 5. Open Problems & Notes
 
-1. **GitHub repository name:** The remote repository slug remains `alshadnjr/rewind-agent` because repository renames were not performed on GitHub; cloning instructions point explicitly to branch `redesign`.
-2. **npm publication:** `replaylab-ai` packages are verified local npm workspaces and have not been published to the public npm registry.
-3. **Font offline availability:** `IBM Plex Sans` and `IBM Plex Mono` load from Google Fonts stylesheet (`web/index.html`) with system sans/monospace fallbacks if completely air-gapped.
-4. **Live LLM execution coverage:** End-to-end proxy/replay tests exercise realistic local mock OpenAI HTTP servers and offline baseline snapshots rather than billing calls against live OpenAI production endpoints (unless `OPENAI_API_KEY` is provided at runtime).
-5. **Legal templates:** The included Privacy Notice and Terms of Use are factual drafts tailored to single-user localhost operation; adapt them before hosting `@replaylab-ai/server` for multi-user environments.
+1. **GitHub repository name:** The remote repository slug remains `alshadnjr/rewind-agent` because repository renames were not performed on GitHub; cloning instructions point to branch `redesign`.
+2. **Vercel hosted preview:** Live URL `https://replaylab-ai.vercel.app` runs commit `9a1487a` cleanly with ephemeral `/tmp` storage; redeploying from `redesign` (`vercel --prod`) will publish the latest Hallmark/Unslop polish edits when desired.
+3. **21st.dev Magic MCP:** Not connected in the active IDE environment, so component lookup via Magic MCP was skipped.
+4. **Live LLM execution coverage:** Automated proxy/replay tests exercise local mock OpenAI HTTP servers and offline baseline snapshots unless a user supplies `OPENAI_API_KEY`.

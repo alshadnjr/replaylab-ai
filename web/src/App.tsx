@@ -244,10 +244,11 @@ export default function App() {
             backgroundColor: 'var(--rl-warn-soft)',
             color: 'var(--rl-warn)',
           }}
-          className="border-b px-4 py-1.5 font-mono text-[11px]"
+          className="border-b px-4 py-1.5 text-xs"
         >
           Hosted Serverless Preview: traces and custom tests live in ephemeral instance{' '}
-          <code>/tmp</code> storage. Run locally via CLI for persistent SQLite storage.
+          <code className="font-mono text-[11px]">/tmp</code> storage. Run locally via CLI for
+          persistent SQLite storage.
         </div>
       )}
 

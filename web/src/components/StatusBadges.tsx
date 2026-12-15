@@ -23,7 +23,7 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
   return (
     <span
       style={styles[status]}
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide"
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 text-[11px] font-medium capitalize"
     >
       <span
         style={{ backgroundColor: 'currentColor' }}
@@ -44,7 +44,7 @@ export function RunSourceBadge({ source }: { source: RunSource }) {
           backgroundColor: 'var(--rl-warn-soft)',
           borderColor: 'var(--rl-warn)',
         }}
-        className="inline-flex items-center whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider"
+        className="inline-flex items-center whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 text-[11px] font-medium"
       >
         Sample
       </span>
@@ -58,7 +58,7 @@ export function RunSourceBadge({ source }: { source: RunSource }) {
           backgroundColor: 'var(--rl-accent-soft)',
           borderColor: 'var(--rl-accent)',
         }}
-        className="inline-flex items-center whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider"
+        className="inline-flex items-center whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 text-[11px] font-medium"
       >
         Replay
       </span>
@@ -71,7 +71,7 @@ export function RunSourceBadge({ source }: { source: RunSource }) {
         backgroundColor: 'var(--rl-surface)',
         borderColor: 'var(--rl-border)',
       }}
-      className="inline-flex items-center whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider"
+      className="inline-flex items-center whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 text-[11px] font-medium"
     >
       Proxy
     </span>
@@ -109,7 +109,7 @@ export function StepKindBadge({ kind }: { kind: StepKind }) {
   return (
     <span
       style={info.style}
-      className="inline-flex items-center whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide"
+      className="inline-flex items-center whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 text-[11px] font-medium"
     >
       {info.label}
     </span>

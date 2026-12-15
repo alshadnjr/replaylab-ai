@@ -39,8 +39,8 @@ export function SaveTestModal({
   const anchorStep =
     detail.steps[stepIndex]?.kind === 'tool_stub'
       ? detail.steps.slice(stepIndex + 1).find((s) => s.kind !== 'tool_stub') ||
-        [...detail.steps.slice(0, stepIndex)].reverse().find((s) => s.kind !== 'tool_stub') ||
-        detail.steps[stepIndex]
+      [...detail.steps.slice(0, stepIndex)].reverse().find((s) => s.kind !== 'tool_stub') ||
+      detail.steps[stepIndex]
       : detail.steps[stepIndex];
 
   const [name, setName] = useState(`${targetRunName.replace(/\s*\[Replay.*\]/, '')} Regression`);
@@ -147,14 +147,13 @@ export function SaveTestModal({
         </div>
 
         <div className="space-y-4 overflow-y-auto p-5">
-          <label className="block">
-            <span
-              style={{ color: 'var(--rl-muted)' }}
-              className="mb-1 block font-mono text-[11px] font-semibold uppercase"
-            >
+          <label htmlFor="save-test-name" className="block">
+            <span style={{ color: 'var(--rl-muted)' }} className="mb-1 block text-xs font-medium">
               Test Name
             </span>
             <input
+              id="save-test-name"
+              name="testName"
               required
               autoFocus
               value={name}
@@ -168,14 +167,13 @@ export function SaveTestModal({
             />
           </label>
 
-          <label className="block">
-            <span
-              style={{ color: 'var(--rl-muted)' }}
-              className="mb-1 block font-mono text-[11px] font-semibold uppercase"
-            >
+          <label htmlFor="save-test-description" className="block">
+            <span style={{ color: 'var(--rl-muted)' }} className="mb-1 block text-xs font-medium">
               Description
             </span>
             <input
+              id="save-test-description"
+              name="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               style={{
@@ -189,10 +187,7 @@ export function SaveTestModal({
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <span
-                style={{ color: 'var(--rl-muted)' }}
-                className="font-mono text-[11px] font-semibold uppercase"
-              >
+              <span style={{ color: 'var(--rl-muted)' }} className="text-xs font-medium">
                 Assertions ({assertions.length})
               </span>
               <button
@@ -223,6 +218,8 @@ export function SaveTestModal({
                     className="flex flex-wrap items-center gap-2 rounded-[3px] border p-2"
                   >
                     <select
+                      id={`assertion-type-${rule.id}`}
+                      name={`assertionType-${rule.id}`}
                       value={rule.type}
                       onChange={(e) =>
                         updateRule(rule.id, {
@@ -231,8 +228,8 @@ export function SaveTestModal({
                             e.target.value === 'max_latency_ms'
                               ? 5000
                               : e.target.value === 'max_tokens'
-                              ? 2000
-                              : '',
+                                ? 2000
+                                : '',
                         })
                       }
                       aria-label="Assertion rule type"
@@ -252,6 +249,8 @@ export function SaveTestModal({
 
                     {meta?.needsValue && (
                       <input
+                        id={`assertion-val-${rule.id}`}
+                        name={`assertionValue-${rule.id}`}
                         value={rule.value ?? ''}
                         onChange={(e) =>
                           updateRule(rule.id, {
@@ -261,7 +260,7 @@ export function SaveTestModal({
                                 : e.target.value,
                           })
                         }
-                        placeholder="Expected value..."
+                        placeholder="Expected value"
                         aria-label="Expected assertion value"
                         style={{
                           borderColor: 'var(--rl-border)',
@@ -290,6 +289,7 @@ export function SaveTestModal({
           </div>
 
           <label
+            htmlFor="save-test-export"
             style={{
               borderColor: 'var(--rl-border)',
               backgroundColor: 'var(--rl-surface)',
@@ -298,6 +298,8 @@ export function SaveTestModal({
             className="flex items-start gap-2 rounded-[3px] border p-3 text-xs"
           >
             <input
+              id="save-test-export"
+              name="exportToDisk"
               type="checkbox"
               checked={exportToDisk}
               onChange={(e) => setExportToDisk(e.target.checked)}
@@ -351,7 +353,7 @@ export function SaveTestModal({
               backgroundColor: 'var(--rl-accent)',
               color: 'var(--rl-accent-ink)',
             }}
-            className="rounded-[3px] px-4 py-1.5 text-xs font-medium disabled:opacity-50"
+            className="whitespace-nowrap rounded-[3px] px-4 py-1.5 text-xs font-medium disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Save CI Regression Test'}
           </button>

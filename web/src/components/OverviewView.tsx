@@ -107,16 +107,9 @@ export function OverviewView({
       <div className="mx-auto w-full max-w-6xl space-y-10 px-4 py-7 sm:px-6 sm:py-10">
         <section className="grid min-w-0 gap-8 lg:grid-cols-12 lg:items-start">
           <div className="min-w-0 space-y-5 lg:col-span-7">
-            <div
-              style={{ color: 'var(--rl-accent)' }}
-              className="font-mono text-[11px] font-semibold uppercase tracking-widest"
-            >
-              Local-First Agent Debugger / replaylab-ai
-            </div>
-
             <h1
               style={{ color: 'var(--rl-ink)' }}
-              className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl"
+              className="min-w-0 break-words text-3xl font-semibold leading-tight tracking-tight sm:text-4xl"
             >
               Turn a failed agent run into a CI test.
             </h1>
@@ -139,7 +132,7 @@ export function OverviewView({
                   backgroundColor: 'var(--rl-accent)',
                   color: 'var(--rl-accent-ink)',
                 }}
-                className="inline-flex items-center gap-2 rounded-[3px] px-4 py-2 text-xs font-medium"
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium"
               >
                 <ClockCounterClockwise size={15} aria-hidden="true" />
                 <span>Open Traces Debugger</span>
@@ -154,7 +147,7 @@ export function OverviewView({
                     backgroundColor: 'var(--rl-elevated)',
                     color: 'var(--rl-ink)',
                   }}
-                  className="inline-flex items-center gap-2 rounded-[3px] border px-4 py-2 text-xs font-medium"
+                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-[3px] border px-4 py-2 text-xs font-medium"
                 >
                   <Flask size={15} aria-hidden="true" />
                   <span>Inspect CI Tests ({testCount})</span>
@@ -169,7 +162,7 @@ export function OverviewView({
                     backgroundColor: 'var(--rl-elevated)',
                     color: 'var(--rl-ink)',
                   }}
-                  className="inline-flex items-center gap-2 rounded-[3px] border px-4 py-2 text-xs font-medium disabled:opacity-50"
+                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-[3px] border px-4 py-2 text-xs font-medium disabled:opacity-50"
                 >
                   <Database size={15} aria-hidden="true" />
                   <span>{demoLoading ? 'Seeding Samples...' : 'Load Sample Failures'}</span>
@@ -190,7 +183,7 @@ export function OverviewView({
               >
                 <span
                   style={{ color: 'var(--rl-muted)' }}
-                  className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[11px] font-medium"
+                  className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium"
                 >
                   <Terminal
                     size={13}
@@ -234,10 +227,7 @@ export function OverviewView({
               style={{ borderColor: 'var(--rl-border)' }}
               className="flex items-center justify-between border-b px-4 py-2.5"
             >
-              <span
-                style={{ color: 'var(--rl-ink)' }}
-                className="font-mono text-xs font-semibold uppercase tracking-wider"
-              >
+              <span style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
                 Debugging Lifecycle
               </span>
               <ArrowCounterClockwise
@@ -371,7 +361,7 @@ export function OverviewView({
                     backgroundColor: 'var(--rl-surface)',
                     color: 'var(--rl-muted)',
                   }}
-                  className="border-b font-mono text-[11px] uppercase"
+                  className="border-b text-xs"
                 >
                   <th className="px-3.5 py-2.5 font-semibold">Tool</th>
                   <th className="px-3.5 py-2.5 font-semibold">Capture Model</th>

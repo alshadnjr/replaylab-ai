@@ -61,7 +61,7 @@ export function RunList({
         className="space-y-2 border-b p-3"
       >
         <div className="flex items-center justify-between">
-          <h2 className="tabular-nums font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--rl-muted)]">
+          <h2 className="tabular-nums text-xs font-medium text-[var(--rl-muted)]">
             Runs ({runs.length})
           </h2>
           <button
@@ -83,10 +83,12 @@ export function RunList({
           />
           <input
             ref={searchInputRef}
+            id="run-search"
+            name="runSearch"
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Filter runs, models, errors (/)"
+            placeholder="Filter runs (/)"
             aria-label="Search captured runs"
             style={{
               backgroundColor: 'var(--rl-bg)',
@@ -110,7 +112,7 @@ export function RunList({
                   borderColor: active ? 'var(--rl-accent)' : 'var(--rl-border)',
                   color: active ? 'var(--rl-accent)' : 'var(--rl-muted)',
                 }}
-                className="rounded-[2px] border px-2 py-0.5 font-mono text-[10px] capitalize hover:text-[var(--rl-ink)]"
+                className="rounded-[2px] border px-2 py-0.5 text-[11px] capitalize hover:text-[var(--rl-ink)]"
               >
                 {status}
               </button>
@@ -133,7 +135,7 @@ export function RunList({
                   borderColor: active ? 'var(--rl-border-strong)' : 'var(--rl-border)',
                   color: active ? 'var(--rl-ink)' : 'var(--rl-muted)',
                 }}
-                className="rounded-[2px] border px-2 py-0.5 font-mono text-[10px] capitalize hover:text-[var(--rl-ink)]"
+                className="rounded-[2px] border px-2 py-0.5 text-[11px] capitalize hover:text-[var(--rl-ink)]"
               >
                 {src === 'demo' ? 'sample' : src}
               </button>
@@ -225,10 +227,10 @@ export function RunList({
                 backgroundColor: 'var(--rl-accent)',
                 color: 'var(--rl-accent-ink)',
               }}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-[3px] px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-accent-hover)]"
+              className="mt-3 inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-accent-hover)]"
             >
               <Database size={13} aria-hidden="true" />
-              <span>Load Sample Failures (No API Key)</span>
+              <span>Load Sample Failures</span>
             </button>
           </div>
         ) : (
@@ -266,14 +268,14 @@ export function RunList({
                           borderColor: 'var(--rl-border)',
                           color: 'var(--rl-muted)',
                         }}
-                        className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px]"
+                        className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px]"
                       >
                         {run.model}
                       </span>
                       {run.parentRunId && (
                         <span
                           style={{ color: 'var(--rl-accent)' }}
-                          className="tabular-nums font-mono text-[10px]"
+                          className="tabular-nums font-mono text-[11px]"
                         >
                           fork @{run.forkedFromStepIndex !== null ? run.forkedFromStepIndex + 1 : '?'}
                         </span>
@@ -289,10 +291,13 @@ export function RunList({
                       </p>
                     )}
 
-                    <div className="tabular-nums mt-1.5 flex items-center justify-between font-mono text-[10px] text-[var(--rl-muted)]">
-                      <span>
-                        {run.stepCount} step{run.stepCount === 1 ? '' : 's'} · {run.totalTokens} tok ·{' '}
-                        {run.totalLatencyMs}ms
+                    <div className="tabular-nums mt-1.5 flex items-center justify-between font-mono text-[11px] text-[var(--rl-muted)]">
+                      <span className="flex items-center gap-2.5">
+                        <span>
+                          {run.stepCount} step{run.stepCount === 1 ? '' : 's'}
+                        </span>
+                        <span>{run.totalTokens} tok</span>
+                        <span>{run.totalLatencyMs}ms</span>
                       </span>
                       <span>{formatTime(run.updatedAt)}</span>
                     </div>

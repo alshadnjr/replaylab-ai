@@ -67,7 +67,7 @@ export function HeaderBar({
           color: active ? 'var(--rl-ink)' : 'var(--rl-muted)',
           borderColor: active ? 'var(--rl-border-strong)' : 'transparent',
         }}
-        className="inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1 text-xs font-medium hover:text-[var(--rl-ink)]"
+        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2.5 py-1 text-xs font-medium hover:text-[var(--rl-ink)]"
       >
         {icon}
         <span>{label}</span>
@@ -99,7 +99,7 @@ export function HeaderBar({
         <button
           type="button"
           onClick={() => onTabChange('overview')}
-          className="flex items-center gap-2 text-left"
+          className="flex shrink-0 items-center gap-2 whitespace-nowrap text-left"
         >
           <span
             style={{
@@ -182,7 +182,7 @@ export function HeaderBar({
               backgroundColor: 'var(--rl-warn-soft)',
               color: 'var(--rl-warn)',
             }}
-            className="inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1 text-xs font-medium hover:bg-[var(--rl-hover)] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2.5 py-1 text-xs font-medium hover:bg-[var(--rl-hover)] disabled:opacity-50"
           >
             <Database size={13} aria-hidden="true" />
             <span>{demoLoading ? 'Updating...' : 'Clear Samples'}</span>
@@ -197,7 +197,7 @@ export function HeaderBar({
               backgroundColor: 'var(--rl-elevated)',
               color: 'var(--rl-ink)',
             }}
-            className="inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1 text-xs font-medium hover:bg-[var(--rl-hover)] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2.5 py-1 text-xs font-medium hover:bg-[var(--rl-hover)] disabled:opacity-50"
           >
             <Database size={13} aria-hidden="true" />
             <span>{demoLoading ? 'Loading...' : 'Load Samples'}</span>

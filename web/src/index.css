@@ -51,13 +51,31 @@
     font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: var(--rl-bg);
     color: var(--rl-ink);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
   }
 
   body {
     background-color: var(--rl-bg);
     color: var(--rl-ink);
+    overflow-x: clip;
     margin: 0;
+  }
+
+  ::selection {
+    background-color: var(--rl-accent-soft);
+    color: var(--rl-ink);
+  }
+
+  button:not(:disabled):active {
+    border-color: var(--rl-border-strong);
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    color: var(--rl-muted);
+    background-color: var(--rl-surface);
+    border-color: var(--rl-border);
   }
 
   button:focus-visible,
@@ -72,6 +90,10 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+* {
+  scrollbar-color: var(--rl-border-strong) transparent;
 }
 
 ::-webkit-scrollbar {

@@ -172,14 +172,13 @@ export function ReplayModal({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span
-                  style={{ color: 'var(--rl-muted)' }}
-                  className="mb-1 block font-mono text-[11px] font-semibold uppercase"
-                >
-                  Target Model
+              <label htmlFor="replay-model-input" className="block">
+                <span style={{ color: 'var(--rl-muted)' }} className="mb-1 block text-xs font-medium">
+                  Target model
                 </span>
                 <input
+                  id="replay-model-input"
+                  name="targetModel"
                   list="replaylab-models"
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
@@ -197,14 +196,13 @@ export function ReplayModal({
                 </datalist>
               </label>
 
-              <label className="block">
-                <span
-                  style={{ color: 'var(--rl-muted)' }}
-                  className="mb-1 block font-mono text-[11px] font-semibold uppercase"
-                >
+              <label htmlFor="replay-temperature-input" className="block">
+                <span style={{ color: 'var(--rl-muted)' }} className="mb-1 block text-xs font-medium">
                   Temperature
                 </span>
                 <input
+                  id="replay-temperature-input"
+                  name="temperature"
                   type="number"
                   step="0.1"
                   min="0"
@@ -222,11 +220,8 @@ export function ReplayModal({
             </div>
 
             <div>
-              <div
-                style={{ color: 'var(--rl-muted)' }}
-                className="mb-2 font-mono text-[11px] font-semibold uppercase"
-              >
-                Edit Messages Before Step {fromStepIndex + 1}
+              <div style={{ color: 'var(--rl-muted)' }} className="mb-2 text-xs font-medium">
+                Edit messages before Step {fromStepIndex + 1}
               </div>
               <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
                 {messages.map((msg, idx) => (
@@ -240,7 +235,7 @@ export function ReplayModal({
                   >
                     <div
                       style={{ color: 'var(--rl-muted)' }}
-                      className="mb-1 flex items-center justify-between font-mono text-[10px] font-semibold uppercase"
+                      className="mb-1 flex items-center justify-between font-mono text-[11px] font-medium capitalize"
                     >
                       <span>
                         {msg.role}
@@ -249,6 +244,9 @@ export function ReplayModal({
                       <span className="tabular-nums">Message #{idx + 1}</span>
                     </div>
                     <textarea
+                      id={`replay-msg-${idx}`}
+                      name={`message-${idx}`}
+                      aria-label={`Message ${idx + 1} content`}
                       rows={msg.role === 'system' ? 4 : 3}
                       value={msg.content ?? ''}
                       onChange={(e) => handleMessageEdit(idx, e.target.value)}
@@ -271,19 +269,21 @@ export function ReplayModal({
               }}
               className="space-y-2 rounded-[3px] border p-3"
             >
-              <label className="block">
+              <label htmlFor="replay-upstream-key" className="block">
                 <span
                   style={{ color: 'var(--rl-muted)' }}
-                  className="mb-1 flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase"
+                  className="mb-1 flex items-center gap-1.5 text-xs font-medium"
                 >
                   <Key size={12} aria-hidden="true" />
-                  <span>Temporary Upstream API Key (In-Memory Only)</span>
+                  <span>Temporary upstream API key (in-memory only)</span>
                 </span>
                 <input
+                  id="replay-upstream-key"
+                  name="upstreamApiKey"
                   type="password"
                   value={tempApiKey}
                   onChange={(e) => setTempApiKey(e.target.value)}
-                  placeholder="sk-... (optional if OPENAI_API_KEY is in server .env)"
+                  placeholder="Optional API key (uses server OPENAI_API_KEY if blank)"
                   style={{
                     borderColor: 'var(--rl-border)',
                     backgroundColor: 'var(--rl-elevated)',
@@ -295,10 +295,13 @@ export function ReplayModal({
 
               {detail.run.source === 'demo' && !tempApiKey.trim() && (
                 <label
+                  htmlFor="replay-simulate-demo"
                   style={{ color: 'var(--rl-ink)' }}
                   className="flex items-center gap-2 text-xs"
                 >
                   <input
+                    id="replay-simulate-demo"
+                    name="simulateDemoFix"
                     type="checkbox"
                     checked={simulateDemoFix}
                     onChange={(e) => setSimulateDemoFix(e.target.checked)}
@@ -346,7 +349,7 @@ export function ReplayModal({
                   backgroundColor: 'var(--rl-accent)',
                   color: 'var(--rl-accent-ink)',
                 }}
-                className="inline-flex items-center gap-1.5 rounded-[3px] px-4 py-1.5 text-xs font-medium disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 py-1.5 text-xs font-medium disabled:opacity-50"
               >
                 <Play size={13} weight="fill" aria-hidden="true" />
                 <span>{running ? 'Replaying...' : 'Run Replay'}</span>
@@ -427,10 +430,7 @@ export function ReplayModal({
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span
-                    style={{ color: 'var(--rl-muted)' }}
-                    className="font-mono text-[11px] font-semibold uppercase"
-                  >
+                  <span style={{ color: 'var(--rl-muted)' }} className="text-xs font-medium">
                     Output Diff
                   </span>
                   <div
@@ -451,7 +451,7 @@ export function ReplayModal({
                             }
                           : { color: 'var(--rl-muted)' }
                       }
-                      className="rounded-[2px] px-2 py-0.5 font-mono text-[10px] font-medium"
+                      className="whitespace-nowrap rounded-[2px] px-2 py-0.5 font-mono text-[11px] font-medium"
                     >
                       Side-by-Side
                     </button>
@@ -466,7 +466,7 @@ export function ReplayModal({
                             }
                           : { color: 'var(--rl-muted)' }
                       }
-                      className="rounded-[2px] px-2 py-0.5 font-mono text-[10px] font-medium"
+                      className="whitespace-nowrap rounded-[2px] px-2 py-0.5 font-mono text-[11px] font-medium"
                     >
                       Line Diff
                     </button>
@@ -571,7 +571,7 @@ export function ReplayModal({
                       backgroundColor: 'var(--rl-accent)',
                       color: 'var(--rl-accent-ink)',
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-[3px] px-3.5 py-1.5 text-xs font-medium"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] px-3.5 py-1.5 text-xs font-medium"
                   >
                     <Flask size={13} aria-hidden="true" />
                     <span>Turn Fixed Run into CI Test</span>

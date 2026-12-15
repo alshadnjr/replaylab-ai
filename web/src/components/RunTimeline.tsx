@@ -108,9 +108,11 @@ export function RunTimeline({
         className="border-b px-5 py-3.5"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-semibold text-[var(--rl-ink)]">{run.name}</h1>
+              <h1 className="min-w-0 break-words text-base font-semibold text-[var(--rl-ink)]">
+                {run.name}
+              </h1>
               <RunStatusBadge status={run.status} />
               <RunSourceBadge source={run.source} />
             </div>
@@ -147,7 +149,7 @@ export function RunTimeline({
                 color: 'var(--rl-accent-ink)',
                 borderColor: 'var(--rl-accent)',
               }}
-              className="inline-flex items-center gap-1.5 rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-accent-hover)]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-accent-hover)]"
             >
               <Flask size={13} aria-hidden="true" />
               <span>Turn into CI Test</span>
@@ -161,7 +163,7 @@ export function RunTimeline({
                 borderColor: 'var(--rl-border-strong)',
                 color: 'var(--rl-ink)',
               }}
-              className="inline-flex items-center gap-1.5 rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-hover)]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-hover)]"
             >
               <ArrowCounterClockwise size={13} aria-hidden="true" />
               <span>Replay from Step {selectedStepIndex + 1}</span>
@@ -219,12 +221,13 @@ export function RunTimeline({
         }}
         className="border-b px-5 py-3"
       >
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="tabular-nums font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--rl-muted)]">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="tabular-nums text-xs font-medium text-[var(--rl-muted)]">
             Execution Timeline ({steps.length} step{steps.length === 1 ? '' : 's'})
           </h2>
-          <span className="font-mono text-[10px] text-[var(--rl-muted)]">
-            j / k step · r replay
+          <span className="flex items-center gap-2.5 font-mono text-[11px] text-[var(--rl-muted)]">
+            <span>j / k step</span>
+            <span>r replay</span>
           </span>
         </div>
 
