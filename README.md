@@ -8,7 +8,7 @@
 
 Replaylab sits between your AI agent and OpenAI-compatible endpoints on `127.0.0.1` via a one-line `baseURL` swap. It records every LLM turn, SSE chunk, tool call, latency metric, token breakdown, and stream error in local SQLite, lets you fork from any step to test fixes using **recorded tool outputs** (never executing live tools during replay), and exports failing trajectories into deterministic CLI and CI regression specs.
 
-Notice on naming: `github.com/ReplayLab` already exists on GitHub, so this project uses `replaylab-ai` across package names (`@replaylab-ai/shared`, `@replaylab-ai/server`, `@replaylab-ai/web`), CLI binaries (`replaylab`, `replaylab-ai`), and documentation, while displaying **Replaylab** in the product UI.
+
 
 ![Replaylab Overview (Off-White Light Theme)](docs/screenshot-overview-light.png)
 
