@@ -7,7 +7,7 @@ import type {
   ReplayComparison,
   ReplayPayload,
   RunDetail,
-} from '@rewind/shared';
+} from '@replaylab-ai/shared';
 
 export interface HealthResponse {
   status: string;
@@ -42,7 +42,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return parsed as T;
 }
 
-export const rewindApi = {
+export const replaylabApi = {
   getHealth: () => requestJson<HealthResponse>('/api/health'),
 
   listRuns: (params?: { status?: string; source?: string; q?: string }) => {
@@ -71,7 +71,7 @@ export const rewindApi = {
       headers: {
         'Content-Type': 'application/json',
         ...(optionalUpstreamKey?.trim()
-          ? { 'x-rewind-upstream-key': optionalUpstreamKey.trim() }
+          ? { 'x-replaylab-upstream-key': optionalUpstreamKey.trim() }
           : {}),
       },
       body: JSON.stringify(payload),
@@ -110,7 +110,7 @@ export const rewindApi = {
       headers: {
         'Content-Type': 'application/json',
         ...(optionalUpstreamKey?.trim()
-          ? { 'x-rewind-upstream-key': optionalUpstreamKey.trim() }
+          ? { 'x-replaylab-upstream-key': optionalUpstreamKey.trim() }
           : {}),
       },
       body: JSON.stringify({ mode }),

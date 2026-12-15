@@ -1,9 +1,9 @@
 import type { Request, Response, Router } from 'express';
 import express from 'express';
 import { z } from 'zod';
-import type { AssertionRule, ChatMessage, ReplayPayload } from '@rewind/shared';
-import type { RewindConfig } from './config.js';
-import type { RewindStore } from './db.js';
+import type { AssertionRule, ChatMessage, ReplayPayload } from '@replaylab-ai/shared';
+import type { ReplaylabConfig } from './config.js';
+import type { ReplaylabStore } from './db.js';
 import { executeReplay, type ReplayError } from './replay.js';
 import {
   createTestSpecFromRun,
@@ -61,7 +61,7 @@ const SaveTestBodySchema = z.object({
   exportToDisk: z.boolean().default(true),
 });
 
-export function createApiRouter(store: RewindStore, config: RewindConfig): Router {
+export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig): Router {
   const router = express.Router();
 
   router.get('/health', (_req: Request, res: Response) => {
@@ -108,8 +108,10 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
       return;
     }
 
-    const upstreamKey = req.header('x-rewind-upstream-key');
-    const upstreamUrlHeader = req.header('x-rewind-upstream-url');
+    const upstreamKey =
+      req.header('x-replaylab-upstream-key') || req.header('x-rewind-upstream-key');
+    const upstreamUrlHeader =
+      req.header('x-replaylab-upstream-url') || req.header('x-rewind-upstream-url');
     const upstreamBaseUrl =
       upstreamUrlHeader && /^https?:\/\//i.test(upstreamUrlHeader.trim())
         ? upstreamUrlHeader.trim()
@@ -138,7 +140,7 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
     const dbTests = store.listRegressionTests();
     const bySlug = new Map(dbTests.map((t) => [t.spec.slug, t]));
 
-    for (const diskSpec of loadTestSpecsFromDisk(config.testsDir)) {
+    for (const diskSpec of loadTestSpecsFromDisk(config.testsDir, config.legacyTestsDir)) {
       if (!bySlug.has(diskSpec.slug)) {
         store.saveRegressionTest(diskSpec);
         bySlug.set(diskSpec.slug, { spec: diskSpec, lastResults: null });
@@ -180,8 +182,10 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
 
   router.post('/tests/run', async (req: Request, res: Response) => {
     const mode = req.body?.mode === 'live' ? 'live' : 'offline';
-    const upstreamKey = req.header('x-rewind-upstream-key');
-    const upstreamUrlHeader = req.header('x-rewind-upstream-url');
+    const upstreamKey =
+      req.header('x-replaylab-upstream-key') || req.header('x-rewind-upstream-key');
+    const upstreamUrlHeader =
+      req.header('x-replaylab-upstream-url') || req.header('x-rewind-upstream-url');
     const upstreamBaseUrl =
       upstreamUrlHeader && /^https?:\/\//i.test(upstreamUrlHeader.trim())
         ? upstreamUrlHeader.trim()
@@ -189,7 +193,7 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
 
     const dbTests = store.listRegressionTests();
     const bySlug = new Map(dbTests.map((t) => [t.spec.slug, t.spec]));
-    for (const diskSpec of loadTestSpecsFromDisk(config.testsDir)) {
+    for (const diskSpec of loadTestSpecsFromDisk(config.testsDir, config.legacyTestsDir)) {
       if (!bySlug.has(diskSpec.slug)) {
         store.saveRegressionTest(diskSpec);
         bySlug.set(diskSpec.slug, diskSpec);
@@ -228,7 +232,7 @@ export function createApiRouter(store: RewindStore, config: RewindConfig): Route
       return;
     }
     if (existing) {
-      removeTestSpecFromDisk(config.testsDir, existing.spec.slug);
+      removeTestSpecFromDisk(config.testsDir, existing.spec.slug, config.legacyTestsDir);
     }
     res.json({ deleted: true });
   });

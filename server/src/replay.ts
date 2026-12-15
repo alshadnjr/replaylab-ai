@@ -7,10 +7,10 @@ import type {
   ReplayComparison,
   ReplayPayload,
   ToolCall,
-} from '@rewind/shared';
-import { computeLineDiff } from '@rewind/shared';
-import type { RewindConfig } from './config.js';
-import type { RewindStore } from './db.js';
+} from '@replaylab-ai/shared';
+import { computeLineDiff } from '@replaylab-ai/shared';
+import type { ReplaylabConfig } from './config.js';
+import type { ReplaylabStore } from './db.js';
 
 export interface ReplayError extends Error {
   statusCode?: number;
@@ -75,9 +75,9 @@ export function matchRecordedToolOutput(
     toolName: call.function.name,
     callArguments: call.function.arguments,
     output: JSON.stringify({
-      rewind_stub: true,
+      replaylab_stub: true,
       tool: call.function.name,
-      note: 'Simulated stub: live external tool execution is disabled during Rewind replay.',
+      note: 'Simulated stub: live external tool execution is disabled during Replaylab replay.',
     }),
   };
 }
@@ -172,8 +172,8 @@ function runSimulatedDemoStep(
 }
 
 export async function executeReplay(
-  store: RewindStore,
-  config: RewindConfig,
+  store: ReplaylabStore,
+  config: ReplaylabConfig,
   sourceRunId: string,
   payload: ReplayPayload,
   options: { upstreamKey?: string; upstreamBaseUrl?: string } = {}

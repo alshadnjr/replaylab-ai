@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
-import { RewindStore } from '../src/db.js';
+import { ReplaylabStore } from '../src/db.js';
 import { createApp } from '../src/app.js';
-import type { RewindConfig } from '../src/config.js';
+import type { ReplaylabConfig } from '../src/config.js';
 
 function startHttpServer(
   handler: http.RequestListener
@@ -37,12 +37,13 @@ function startExpressServer(app: ReturnType<typeof createApp>['app']): Promise<{
   });
 }
 
-function makeConfig(upstreamUrl: string): RewindConfig {
+function makeConfig(upstreamUrl: string): ReplaylabConfig {
   return {
     host: '127.0.0.1',
     port: 0,
     dbPath: ':memory:',
-    testsDir: '/tmp/rewind-test-unused',
+    testsDir: '/tmp/replaylab-test-unused',
+    legacyTestsDir: '/tmp/replaylab-legacy-unused',
     upstreamBaseUrl: `${upstreamUrl}/v1`,
     upstreamApiKey: '',
     demoSeed: false,
@@ -136,7 +137,7 @@ test('Proxy records multi-step tool loop, redacts secrets, streams SSE, and logs
     }
   });
 
-  const store = new RewindStore(':memory:');
+  const store = new ReplaylabStore(':memory:');
   const { app } = createApp(makeConfig(upstream.url), store);
   const proxyServer = await startExpressServer(app);
 
@@ -160,7 +161,7 @@ test('Proxy records multi-step tool loop, redacts secrets, streams SSE, and logs
       }),
     });
     assert.equal(turn1.status, 200);
-    const runId1 = turn1.headers.get('x-rewind-run-id');
+    const runId1 = turn1.headers.get('x-replaylab-run-id');
     assert.ok(runId1);
     assert.equal(upstreamCalls[0]?.authorization, `Bearer ${secretKey}`);
 
@@ -197,7 +198,7 @@ test('Proxy records multi-step tool loop, redacts secrets, streams SSE, and logs
       }),
     });
     assert.equal(turn2.status, 200);
-    const runId2 = turn2.headers.get('x-rewind-run-id');
+    const runId2 = turn2.headers.get('x-replaylab-run-id');
     assert.equal(runId2, runId1, 'Second turn should auto-correlate into the same Run ID');
 
     const detail = store.getRunDetail(runId1!);
@@ -222,7 +223,7 @@ test('Proxy records multi-step tool loop, redacts secrets, streams SSE, and logs
     // 3. Streaming SSE call
     const streamRes = await fetch(`${proxyServer.url}/v1/chat/completions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-rewind-run-id': 'run_stream_test' },
+      headers: { 'Content-Type': 'application/json', 'x-replaylab-run-id': 'run_stream_test' },
       body: JSON.stringify({
         model: 'gpt-4o-mini',
         stream: true,
@@ -241,7 +242,7 @@ test('Proxy records multi-step tool loop, redacts secrets, streams SSE, and logs
     // 4. Upstream error run
     const errRes = await fetch(`${proxyServer.url}/v1/chat/completions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-rewind-run-id': 'run_error_test' },
+      headers: { 'Content-Type': 'application/json', 'x-replaylab-run-id': 'run_error_test' },
       body: JSON.stringify({
         model: 'fail-model',
         messages: [{ role: 'user', content: 'Trigger 429' }],

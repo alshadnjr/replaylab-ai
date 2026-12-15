@@ -9,10 +9,10 @@ import type {
   RecordedToolStub,
   RegressionTestSpec,
   ToolCall,
-} from '@rewind/shared';
-import { evaluateAssertions, redactPayload } from '@rewind/shared';
-import type { RewindConfig } from './config.js';
-import type { RewindStore } from './db.js';
+} from '@replaylab-ai/shared';
+import { evaluateAssertions, redactPayload } from '@replaylab-ai/shared';
+import type { ReplaylabConfig } from './config.js';
+import type { ReplaylabStore } from './db.js';
 import { collectRecordedToolStubs, matchRecordedToolOutput } from './replay.js';
 
 export function slugify(text: string): string {
@@ -36,7 +36,7 @@ export interface CreateTestInput {
 }
 
 export function createTestSpecFromRun(
-  store: RewindStore,
+  store: ReplaylabStore,
   input: CreateTestInput
 ): RegressionTestSpec {
   const detail = store.getRunDetail(input.runId);
@@ -82,31 +82,58 @@ export function exportTestSpecToDisk(
   spec: RegressionTestSpec
 ): string {
   fs.mkdirSync(testsDir, { recursive: true });
-  const filePath = path.join(testsDir, `${spec.slug}.rewind-test.json`);
+  const filePath = path.join(testsDir, `${spec.slug}.replaylab-test.json`);
   const cleanSpec = redactPayload(spec);
   fs.writeFileSync(filePath, `${JSON.stringify(cleanSpec, null, 2)}\n`, 'utf8');
   return filePath;
 }
 
-export function loadTestSpecsFromDisk(testsDir: string): RegressionTestSpec[] {
-  if (!fs.existsSync(testsDir)) return [];
-  const entries = fs.readdirSync(testsDir).filter((f) => f.endsWith('.rewind-test.json'));
-  const specs: RegressionTestSpec[] = [];
-  for (const file of entries.sort()) {
-    try {
-      const raw = fs.readFileSync(path.join(testsDir, file), 'utf8');
-      specs.push(JSON.parse(raw) as RegressionTestSpec);
-    } catch {
-      // Skip malformed external file gracefully
+export function loadTestSpecsFromDisk(
+  testsDir: string,
+  legacyTestsDir?: string
+): RegressionTestSpec[] {
+  const dirs = [testsDir, ...(legacyTestsDir && legacyTestsDir !== testsDir ? [legacyTestsDir] : [])];
+  const bySlug = new Map<string, RegressionTestSpec>();
+
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    const entries = fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith('.replaylab-test.json') || f.endsWith('.rewind-test.json'));
+    for (const file of entries.sort()) {
+      try {
+        const raw = fs.readFileSync(path.join(dir, file), 'utf8');
+        const parsed = JSON.parse(raw) as RegressionTestSpec;
+        if (parsed.slug && !bySlug.has(parsed.slug)) {
+          bySlug.set(parsed.slug, parsed);
+        }
+      } catch {
+        // Skip malformed external file gracefully
+      }
     }
   }
-  return specs;
+  return Array.from(bySlug.values());
 }
 
-export function removeTestSpecFromDisk(testsDir: string, slug: string): void {
-  const filePath = path.join(testsDir, `${slug}.rewind-test.json`);
-  if (fs.existsSync(filePath)) {
-    fs.unlinkSync(filePath);
+export function removeTestSpecFromDisk(
+  testsDir: string,
+  slug: string,
+  legacyTestsDir?: string
+): void {
+  const candidates = [
+    path.join(testsDir, `${slug}.replaylab-test.json`),
+    path.join(testsDir, `${slug}.rewind-test.json`),
+    ...(legacyTestsDir
+      ? [
+          path.join(legacyTestsDir, `${slug}.replaylab-test.json`),
+          path.join(legacyTestsDir, `${slug}.rewind-test.json`),
+        ]
+      : []),
+  ];
+  for (const filePath of candidates) {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
   }
 }
 
@@ -114,7 +141,7 @@ export async function runRegressionSpec(
   spec: RegressionTestSpec,
   options: {
     mode: 'offline' | 'live';
-    config: RewindConfig;
+    config: ReplaylabConfig;
     upstreamKey?: string;
     upstreamBaseUrl?: string;
   }

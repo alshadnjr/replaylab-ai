@@ -1,41 +1,39 @@
 # Architectural & Product Decisions (`DECISIONS.md`)
 
-Log of autonomous technical and UX decisions made during the build of **Rewind**.
+Log of technical, product, and design decisions across **Replaylab AI** (`replaylab-ai`).
 
 ---
 
 ## DEC-001: Monorepo Layout & Single-Command Dev/Run Ergonomics
-- **Decision:** Structure as a clean Node.js npm workspace with three small focused packages: `shared/` (types, diffing, redaction, regression assertion evaluator), `server/` (OpenAI-compatible proxy, SQLite store, REST API, replay engine, CLI), and `web/` (React + Vite + Tailwind UI).
-- **Why:** Keeps boundaries crisp without heavyweight framework boilerplate (zero Next.js SSR overhead, single built runtime via `npm start` where Express serves both `/v1/*` proxy, `/api/*`, and `web/dist`). One command (`npm run dev` or `npm start`) runs everything locally on `127.0.0.1`.
+- **Decision:** Structure as a clean Node.js npm workspace with three focused packages: `shared/` (types, LCS line diffing, secret redaction, regression assertion evaluator), `server/` (OpenAI-compatible HTTP proxy, SQLite store, REST API, safe replay engine, CLI), and `web/` (React + Vite + Tailwind UI).
+- **Why:** Keeps clear package boundaries without multi-service boilerplate. One command (`npm run dev` in dev or `npm run build && npm start` in production) serves `/v1/*` proxy endpoints, `/api/*`, and static web assets locally on `127.0.0.1`.
 
 ## DEC-002: Persistence via Built-In `node:sqlite` (`DatabaseSync`)
-- **Decision:** Use Node.js built-in `node:sqlite` (`DatabaseSync`, targeting Node `>=22.5.0` / verified clean on Node `26.3.0`) instead of `better-sqlite3` native C++ bindings.
-- **Why:** Zero `node-gyp` / Python / Xcode build failures on fresh clones across macOS, Linux, and GitHub Actions (`ubuntu-latest` Node 24/26), while retaining full ACID SQLite performance, WAL mode, indexed JSON queries, and single-file portability (`rewind.db`).
+- **Decision:** Use Node.js built-in `node:sqlite` (`DatabaseSync`, targeting Node `>=22.5.0`) instead of native C++ SQLite bindings.
+- **Why:** Eliminates `node-gyp`, Python, and Xcode toolchain issues across macOS, Linux, and GitHub Actions while providing ACID WAL-mode SQLite persistence.
 
 ## DEC-003: Automatic Multi-Step Run Correlation Without SDK Lock-In
-- **Decision:** Support explicit agent headers (`x-rewind-run-id`, `x-rewind-run-name`, `x-rewind-step-index`) **and** automatic conversation prefix matching when vanilla OpenAI SDK callers only change `baseURL`.
-- **How prefix matching works:** For requests without `x-rewind-run-id`, compute a deterministic fingerprint of the normalized initial `[system?, first user message]` + compare prefix match against recent runs updated within the last 10 minutes. If a new request's `messages` starts with an open run's recorded `messages` + assistant response (+ tool replies), append it as the next step in the same Run; otherwise start a fresh Run.
-- **Tradeoff:** Prevents needing SDK wrappers while handling multi-turn OpenAI agent tool loops out of the box. Explicit `x-rewind-run-id` always overrides heuristic matching.
+- **Decision:** Support explicit agent headers (`x-replaylab-run-id`, `x-replaylab-run-name`, `x-replaylab-step-index`, plus legacy `x-rewind-*`) alongside automatic message-prefix matching when callers only change `baseURL`.
+- **How prefix matching works:** For requests without an explicit run ID header, compute a deterministic hash of normalized initial messages and compare prefix continuity against active runs from the past 10 minutes. Matching prefixes append as subsequent steps on the same Run; divergent starts open a new Run.
 
-## DEC-004: Stream Teeing Without Buffering Latency or Silent Drops
-- **Decision:** For `POST /v1/chat/completions` with `stream: true`, tee the upstream SSE byte stream chunk-by-chunk directly to the agent client while simultaneously parsing delta chunks (`choices[].delta.content`, `delta.tool_calls`, `usage`) in memory and persisting on `close` / `error` / `abort`.
-- **Why:** Learned directly from Promptfoo `#13282` and Helicone `#5725` — failing or aborted mid-stream agent runs must still be saved and surfaced in the timeline (`status: 'failed'`, partial streamed tokens preserved, explicit stream error captured).
+## DEC-004: SSE Stream Teeing Without Buffering Latency or Silent Drops
+- **Decision:** For `POST /v1/chat/completions` with `stream: true`, pipe upstream SSE chunks directly to the agent client while parsing deltas (`choices[].delta.content`, `delta.tool_calls`, `usage`) in memory and persisting on stream end, error, or client abort.
+- **Why:** Prevents losing mid-stream failures and aborted trajectories right when debugging context matters most.
 
 ## DEC-005: Strict Pre-Persistence Secret Redaction & Loopback Binding
-- **Decision:** Bind server to `127.0.0.1` by default (`HOST=127.0.0.1`). Run a shared recursive redactor (`redactPayload`) on all headers, request payloads, tool results, and error messages **before** any SQLite write or portable test export:
-  - Strip `Authorization`, `x-api-key`, `api-key`, `x-openai-api-key`, and cookie headers (keeping only safe key prefix hint + `[REDACTED]`).
-  - Mask known token formats (`sk-...`, `sk-proj-...`, `sk-ant-...`, `AIza...`, `ghp_...`, `github_pat_...`, `AKIA...`, JWTs, `mongodb+srv://user:pass@`, bearer tokens) everywhere in JSON strings.
-- **Why:** Ensures raw production credentials never leak into SQLite traces or committed `.rewind/tests/*.json` files.
+- **Decision:** Bind server to `127.0.0.1` by default (`HOST=127.0.0.1`). Run `redactObject` / `redactString` (`@replaylab-ai/shared`) across all headers, prompt payloads, tool results, and error strings before SQLite writes or disk exports:
+  - Mask `Authorization`, `x-api-key`, `proxy-authorization`, `api-key`, `x-openai-api-key`, `x-replaylab-upstream-key`, `x-rewind-upstream-key`, and cookie headers.
+  - Scrub known token patterns (`sk-...`, `Bearer ...`, `AIza...`, `ghp_...`, `github_pat_...`, `AKIA...`, JWTs, credentialed database URIs).
 
-## DEC-006: Safe Replay Without Tool Side Effects
-- **Decision:** Replay strictly reconstructs state up to step `k` and NEVER executes external tools. When the replayed model response emits `tool_calls` (even inside a multi-step continuation), Rewind matches against recorded tool outputs from later steps in the source trace (by tool name + argument similarity or fallback stub) and feeds those recorded outputs back cleanly, recording each injected tool stub clearly as `tool_stub` in the forked timeline.
-- **No-Key Ergonomics:**
-  - Live replay accepts an upstream API key via environment (`OPENAI_API_KEY`) or temporary per-request `x-rewind-upstream-key` header (kept strictly in memory, never saved to SQLite).
-  - For bundled **Demo Mode** runs when no `OPENAI_API_KEY` is supplied, users can toggle explicit **Simulated Demo Replay** (bannered clearly as `DEMO SIMULATION — NOT LIVE MODEL`) which demonstrates prompt-edit recovery + side-by-side diff immediately with zero API key.
+## DEC-006: Safe Time-Travel Replay Without Live Tool Execution
+- **Decision:** Replay reconstructs conversation context up to Step `k` and NEVER executes local handlers or external tools. When the replayed model emits `tool_calls`, Replaylab matches recorded tool stub outputs captured later in the source trajectory and injects them back cleanly (`step.kind = 'tool_stub'`).
+- **Offline Demo Ergonomics:** Bundled Sample Failure traces include optional offline simulated replay (explicitly marked as simulated sample output) when no API key is configured, while live keys passed in memory via `x-replaylab-upstream-key` are never saved to SQLite.
 
 ## DEC-007: Portable Git-Committable Regression Tests + CLI & CI
-- **Decision:** "Save as test" writes both to SQLite `regression_tests` and optionally exports portable redacted `.rewind/tests/<slug>.rewind-test.json` specs (with `offlineResponse` snapshot for CI schema/assertion verification without an API key, plus `--live` mode to hit an OpenAI-compatible upstream when `OPENAI_API_KEY` is configured).
-- **Why:** Makes regressions inspectable in PR diffs and runnable immediately inside `.github/workflows/ci.yml` with zero secrets.
+- **Decision:** "Turn into CI Test" saves specs to SQLite and exports redacted `.replaylab/tests/<slug>.replaylab-test.json` files (carrying `offlineResponse` baseline snapshots for zero-secret CI verification plus `--live` execution when `OPENAI_API_KEY` is provided).
 
-## DEC-008: Direct Code UI Design Without Figma While User Asleep
-- **Decision:** Implement the UI directly in React + Tailwind CSS using a high-contrast developer telemetry palette (matte graphite dark `#0C0F14` / clean slate light `#F7F8FA`, emerald/teal pass `#10B981`, amber fork `#F59E0B`, crimson fail `#EF4444`, monospace code diffs, crisp 1px borders, zero generic AI purple gradients), since the user explicitly asked for autonomous execution overnight.
+## DEC-008: Rename to Replaylab AI (`replaylab-ai`) & Preserve Legacy Data
+- **Decision:** Package scopes, CLI (`replaylab`, `replaylab-ai`), and tests use `replaylab-ai` after confirming `github.com/ReplayLab` is already taken on GitHub while `replaylab-ai` is available on both npm and GitHub. Server configuration retains automatic read support for legacy `./data/rewind.db`, `.rewind/tests/*.rewind-test.json`, `REWIND_*` env vars, `x-rewind-*` headers, and browser `rewind-theme`.
+
+## DEC-009: Editorial Developer Tool Redesign (`redesign` Branch)
+- **Decision:** Adopt an Off-White (`#F6F5F1`) and Charcoal (`#141518`) palette paired with a single steel-blue accent (`#275799` light / `#5C8EE0` dark), `IBM Plex Sans` + `IBM Plex Mono`, thin `1px` borders, `2px` to `4px` corners, `@phosphor-icons/react` icons, non-animated structural skeletons, draft Privacy and Terms disclosures, and lead messaging `"Turn a failed agent run into a CI test."` Documented in detail in [DESIGN.md](DESIGN.md).

@@ -1,7 +1,7 @@
 {
-  "name": "rewind-agent",
+  "name": "replaylab-ai",
   "version": "0.1.0",
-  "description": "Local-first time-travel debugger, OpenAI-compatible trace proxy, and regression test generator for AI agents.",
+  "description": "Turn a failed agent run into a CI test. Local-first time-travel debugger, OpenAI-compatible proxy, and regression suite for AI agents.",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -14,14 +14,15 @@
     "web"
   ],
   "bin": {
-    "rewind": "./server/dist/cli.js"
+    "replaylab-ai": "./server/dist/cli.js",
+    "replaylab": "./server/dist/cli.js"
   },
   "scripts": {
     "build:shared": "npm run build -w shared",
     "build": "npm run build -w shared && npm run build -w server && npm run build -w web",
-    "dev": "npm run build -w shared && concurrently -n api,web -c cyan,green \"npm run dev -w server\" \"npm run dev -w web\"",
+    "dev": "npm run build -w shared && concurrently -n api,web -c cyan,blue \"npm run dev -w server\" \"npm run dev -w web\"",
     "start": "node server/dist/index.js",
-    "rewind": "node server/dist/cli.js",
+    "replaylab": "node server/dist/cli.js",
     "test": "npm run build -w shared && npm test -w server",
     "test:regressions": "npm run build -w shared && npm run build -w server && node server/dist/cli.js test --offline",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w web",

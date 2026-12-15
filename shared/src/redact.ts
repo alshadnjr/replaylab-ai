@@ -5,6 +5,7 @@ const SENSITIVE_HEADER_KEYS = new Set([
   'x-openai-api-key',
   'x-anthropic-api-key',
   'x-goog-api-key',
+  'x-replaylab-upstream-key',
   'x-rewind-upstream-key',
   'cookie',
   'set-cookie',

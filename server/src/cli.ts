@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import type { RegressionTestSpec } from '@rewind/shared';
+import type { RegressionTestSpec } from '@replaylab-ai/shared';
 import { loadConfig } from './config.js';
-import { RewindStore } from './db.js';
+import { ReplaylabStore } from './db.js';
 import { loadTestSpecsFromDisk, runRegressionSpec } from './regression.js';
 
 export interface CliResult {
@@ -17,11 +17,11 @@ export async function runCli(argv: string[]): Promise<CliResult> {
   const config = loadConfig();
 
   if (command === '--help' || command === '-h' || command === 'help') {
-    console.log(`Rewind CLI
+    console.log(`Replaylab AI CLI
 
 Usage:
-  rewind test [--offline | --live] [--dir <testsDir>] [--filter <name>] [--upstream <url>]
-  rewind serve
+  replaylab-ai test [--offline | --live] [--dir <testsDir>] [--filter <name>] [--upstream <url>]
+  replaylab-ai serve
 `);
     return { exitCode: 0, passed: 0, failed: 0 };
   }
@@ -32,7 +32,7 @@ Usage:
   }
 
   if (command !== 'test') {
-    console.error(`Unknown Rewind command: "${command}". Run "rewind --help".`);
+    console.error(`Unknown Replaylab command: "${command}". Run "replaylab-ai --help".`);
     return { exitCode: 1, passed: 0, failed: 1 };
   }
 
@@ -40,6 +40,7 @@ Usage:
   let testsDir = config.testsDir;
   let filter = '';
   let upstreamBaseUrl: string | undefined;
+  let explicitDir = false;
 
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i];
@@ -47,6 +48,7 @@ Usage:
     else if (arg === '--live') mode = 'live';
     else if (arg === '--dir' && rest[i + 1]) {
       testsDir = path.resolve(process.cwd(), rest[i + 1]);
+      explicitDir = true;
       i += 1;
     } else if (arg === '--filter' && rest[i + 1]) {
       filter = rest[i + 1].toLowerCase();
@@ -58,13 +60,17 @@ Usage:
   }
 
   const bySlug = new Map<string, RegressionTestSpec>();
-  for (const diskSpec of loadTestSpecsFromDisk(testsDir)) {
+  const diskSpecs = loadTestSpecsFromDisk(
+    testsDir,
+    explicitDir ? undefined : config.legacyTestsDir
+  );
+  for (const diskSpec of diskSpecs) {
     bySlug.set(diskSpec.slug, diskSpec);
   }
 
-  // Only read SQLite tests when no explicit custom --dir was forced in isolation
-  if (!rest.includes('--dir') && fs.existsSync(config.dbPath)) {
-    const store = new RewindStore(config.dbPath);
+  // Load persisted SQLite tests unless --dir explicitly isolates a folder
+  if (!explicitDir && fs.existsSync(config.dbPath)) {
+    const store = new ReplaylabStore(config.dbPath);
     try {
       for (const row of store.listRegressionTests()) {
         if (!bySlug.has(row.spec.slug)) {
@@ -85,11 +91,11 @@ Usage:
   }
 
   if (specs.length === 0) {
-    console.log(`No Rewind regression tests found in ${testsDir}.`);
+    console.log(`No Replaylab AI regression tests found in ${testsDir}.`);
     return { exitCode: 0, passed: 0, failed: 0 };
   }
 
-  console.log(`Running ${specs.length} Rewind regression test(s) [${mode} mode]...\n`);
+  console.log(`Running ${specs.length} Replaylab AI regression test(s) [${mode} mode]...\n`);
   let passed = 0;
   let failed = 0;
 

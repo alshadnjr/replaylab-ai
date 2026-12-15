@@ -14,7 +14,7 @@
     "strict": true,
     "baseUrl": ".",
     "paths": {
-      "@rewind/shared": ["../shared/src/index.ts"]
+      "@replaylab-ai/shared": ["../shared/src/index.ts"]
     }
   },
   "include": ["src"]

@@ -1,12 +1,14 @@
-name: Rewind CI
+name: Replaylab AI CI
 
 on:
   push:
     branches:
       - main
+      - redesign
   pull_request:
     branches:
       - main
+      - redesign
 
 jobs:
   verify:

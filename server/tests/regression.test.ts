@@ -4,13 +4,15 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { RewindStore } from '../src/db.js';
+import { ReplaylabStore } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { runCli } from '../src/cli.js';
-import type { RewindConfig } from '../src/config.js';
+import { loadTestSpecsFromDisk } from '../src/regression.js';
+import type { ReplaylabConfig } from '../src/config.js';
 
-test('Save as test exports redacted JSON and CLI passes/fails exit codes accurately', async () => {
-  const tempTestsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rewind-cli-tests-'));
+test('Save as test exports redacted JSON, preserves legacy .rewind-test.json, and CLI passes/fails exit codes', async () => {
+  const tempTestsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'replaylab-cli-tests-'));
+  const tempLegacyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rewind-legacy-tests-'));
 
   const upstream = http.createServer(async (req, res) => {
     const chunks: Buffer[] = [];
@@ -38,12 +40,13 @@ test('Save as test exports redacted JSON and CLI passes/fails exit codes accurat
   if (!upAddr || typeof upAddr === 'string') throw new Error('Bad address');
   const upstreamUrl = `http://127.0.0.1:${upAddr.port}`;
 
-  const store = new RewindStore(':memory:');
-  const config: RewindConfig = {
+  const store = new ReplaylabStore(':memory:');
+  const config: ReplaylabConfig = {
     host: '127.0.0.1',
     port: 0,
     dbPath: ':memory:',
     testsDir: tempTestsDir,
+    legacyTestsDir: tempLegacyDir,
     upstreamBaseUrl: `${upstreamUrl}/v1`,
     upstreamApiKey: 'sk-test-env-mock-key-123456',
     demoSeed: false,
@@ -170,10 +173,21 @@ test('Save as test exports redacted JSON and CLI passes/fails exit codes accurat
     ]);
     assert.equal(liveFail.exitCode, 1, 'Failing regression test must return non-zero exit code');
     assert.equal(liveFail.failed, 1);
+
+    // Verify legacy .rewind-test.json files still load cleanly alongside .replaylab-test.json
+    const legacySpecPath = path.join(tempLegacyDir, 'legacy-check.rewind-test.json');
+    fs.writeFileSync(
+      legacySpecPath,
+      diskText.replace(savedBody.spec.slug, 'legacy-rewind-compat'),
+      'utf8'
+    );
+    const loadedCombined = loadTestSpecsFromDisk(tempTestsDir, tempLegacyDir);
+    assert.ok(loadedCombined.some((s) => s.slug === 'legacy-rewind-compat'));
   } finally {
     store.close();
     await apiServer.close();
     await new Promise<void>((r) => upstream.close(() => r()));
     fs.rmSync(tempTestsDir, { recursive: true, force: true });
+    fs.rmSync(tempLegacyDir, { recursive: true, force: true });
   }
 });

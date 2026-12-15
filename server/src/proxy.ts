@@ -5,10 +5,10 @@ import type {
   ChatCompletionRequest,
   ChatMessage,
   ToolCall,
-} from '@rewind/shared';
+} from '@replaylab-ai/shared';
 import { approximateTokenCount } from './pricing.js';
-import type { RewindConfig } from './config.js';
-import type { RewindStore } from './db.js';
+import type { ReplaylabConfig } from './config.js';
+import type { ReplaylabStore } from './db.js';
 
 interface StreamAccumulator {
   assistantText: string;
@@ -32,15 +32,15 @@ function deriveRunName(messages: ChatMessage[], explicitName?: string): string {
   return 'Agent Session';
 }
 
-function resolveUpstreamUrl(req: Request, config: RewindConfig): string {
-  const override = req.header('x-rewind-upstream-url');
+function resolveUpstreamUrl(req: Request, config: ReplaylabConfig): string {
+  const override = req.header('x-replaylab-upstream-url') || req.header('x-rewind-upstream-url');
   if (override && /^https?:\/\//i.test(override.trim())) {
     return override.trim().replace(/\/+$/, '');
   }
   return config.upstreamBaseUrl;
 }
 
-function buildForwardHeaders(req: Request, config: RewindConfig): Record<string, string> {
+function buildForwardHeaders(req: Request, config: ReplaylabConfig): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
@@ -124,7 +124,7 @@ function accumulateSseChunk(line: string, acc: StreamAccumulator): void {
   }
 }
 
-export function createProxyRouter(store: RewindStore, config: RewindConfig): Router {
+export function createProxyRouter(store: ReplaylabStore, config: ReplaylabConfig): Router {
   const router = express.Router();
 
   router.get('/models', async (req: Request, res: Response) => {
@@ -134,10 +134,10 @@ export function createProxyRouter(store: RewindStore, config: RewindConfig): Rou
       res.json({
         object: 'list',
         data: [
-          { id: 'gpt-4o-mini', object: 'model', owned_by: 'rewind-fallback' },
-          { id: 'gpt-4o', object: 'model', owned_by: 'rewind-fallback' },
-          { id: 'gpt-4.1-mini', object: 'model', owned_by: 'rewind-fallback' },
-          { id: 'o4-mini', object: 'model', owned_by: 'rewind-fallback' },
+          { id: 'gpt-4o-mini', object: 'model', owned_by: 'replaylab-fallback' },
+          { id: 'gpt-4o', object: 'model', owned_by: 'replaylab-fallback' },
+          { id: 'gpt-4.1-mini', object: 'model', owned_by: 'replaylab-fallback' },
+          { id: 'o4-mini', object: 'model', owned_by: 'replaylab-fallback' },
         ],
       });
       return;
@@ -155,10 +155,10 @@ export function createProxyRouter(store: RewindStore, config: RewindConfig): Rou
     } catch (err) {
       res.status(502).json({
         error: {
-          message: `Rewind proxy failed to reach upstream /models: ${
+          message: `Replaylab proxy failed to reach upstream /models: ${
             err instanceof Error ? err.message : String(err)
           }`,
-          type: 'rewind_proxy_error',
+          type: 'replaylab_proxy_error',
         },
       });
     }
@@ -178,9 +178,13 @@ export function createProxyRouter(store: RewindStore, config: RewindConfig): Rou
       return;
     }
 
-    const explicitRunId = req.header('x-rewind-run-id')?.trim();
-    const explicitRunName = req.header('x-rewind-run-name');
-    const explicitStepIdx = req.header('x-rewind-step-index');
+    const explicitRunId = (
+      req.header('x-replaylab-run-id') || req.header('x-rewind-run-id')
+    )?.trim();
+    const explicitRunName =
+      req.header('x-replaylab-run-name') || req.header('x-rewind-run-name');
+    const explicitStepIdx =
+      req.header('x-replaylab-step-index') || req.header('x-rewind-step-index');
 
     let runId: string;
     let nextStepIndex = 0;
@@ -258,7 +262,7 @@ export function createProxyRouter(store: RewindStore, config: RewindConfig): Rou
         res.setHeader('Content-Type', upstreamRes.headers.get('content-type') || 'text/event-stream');
         res.setHeader('Cache-Control', 'no-cache');
         res.setHeader('Connection', 'keep-alive');
-        res.setHeader('x-rewind-run-id', runId);
+        res.setHeader('x-replaylab-run-id', runId);
 
         const acc: StreamAccumulator = {
           assistantText: '',
@@ -409,7 +413,7 @@ export function createProxyRouter(store: RewindStore, config: RewindConfig): Rou
         streamed: false,
       });
 
-      res.setHeader('x-rewind-run-id', runId);
+      res.setHeader('x-replaylab-run-id', runId);
       res.status(upstreamRes.status);
       if (parsedJson) {
         res.json(parsedJson);
@@ -440,11 +444,11 @@ export function createProxyRouter(store: RewindStore, config: RewindConfig): Rou
         streamed: false,
       });
 
-      res.setHeader('x-rewind-run-id', runId);
+      res.setHeader('x-replaylab-run-id', runId);
       res.status(502).json({
         error: {
-          message: `Rewind proxy error contacting upstream: ${message}`,
-          type: 'rewind_upstream_error',
+          message: `Replaylab proxy error contacting upstream: ${message}`,
+          type: 'replaylab_upstream_error',
         },
       });
     }

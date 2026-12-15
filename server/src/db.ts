@@ -14,8 +14,8 @@ import type {
   RunStatus,
   StepKind,
   ToolCall,
-} from '@rewind/shared';
-import { redactHeaders, redactPayload, redactString } from '@rewind/shared';
+} from '@replaylab-ai/shared';
+import { redactHeaders, redactPayload, redactString } from '@replaylab-ai/shared';
 import { estimateCostUsd } from './pricing.js';
 
 export interface InsertRunInput {
@@ -57,7 +57,7 @@ export interface RunFilter {
   q?: string;
 }
 
-export class RewindStore {
+export class ReplaylabStore {
   private readonly db: DatabaseSync;
 
   constructor(dbPath: string) {

@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  FlaskConical,
-  KeyRound,
+  Flask,
+  Key,
   Play,
-  ShieldAlert,
+  Warning,
   Wrench,
   X,
-} from 'lucide-react';
-import type { ChatMessage, ReplayComparison, RunDetail } from '@rewind/shared';
-import { rewindApi } from '../api';
+} from '@phosphor-icons/react';
+import type { ChatMessage, ReplayComparison, RunDetail } from '@replaylab-ai/shared';
+import { replaylabApi } from '../api';
 import { RunStatusBadge } from './StatusBadges';
 
 interface ReplayModalProps {
@@ -75,7 +75,7 @@ export function ReplayModal({
     setRunning(true);
     setError(null);
     try {
-      const result = await rewindApi.replayRun(
+      const result = await replaylabApi.replayRun(
         detail.run.id,
         {
           fromStepIndex,
@@ -97,22 +97,36 @@ export function ReplayModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-6"
+      style={{ backgroundColor: 'rgba(20, 21, 24, 0.72)' }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="replay-modal-title"
     >
-      <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#10131A]">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
-          <div>
+      <div
+        style={{
+          borderColor: 'var(--rl-border-strong)',
+          backgroundColor: 'var(--rl-elevated)',
+          color: 'var(--rl-ink)',
+        }}
+        className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[4px] border"
+      >
+        <div
+          style={{ borderColor: 'var(--rl-border)' }}
+          className="flex items-center justify-between gap-2 border-b px-5 py-3"
+        >
+          <div className="min-w-0">
             <h2
               id="replay-modal-title"
-              className="text-sm font-semibold text-slate-900 dark:text-slate-100"
+              style={{ color: 'var(--rl-ink)' }}
+              className="truncate text-sm font-semibold"
             >
-              Time-Travel Replay — Forking from Step {fromStepIndex + 1}
+              Fork &amp; Replay from Step {fromStepIndex + 1}
             </h2>
-            <p className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+            <p
+              style={{ color: 'var(--rl-muted)' }}
+              className="mt-0.5 truncate font-mono text-[11px]"
+            >
               {detail.run.name} ({detail.run.id})
             </p>
           </div>
@@ -120,38 +134,63 @@ export function ReplayModal({
             type="button"
             onClick={onClose}
             aria-label="Close replay modal"
-            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            style={{ color: 'var(--rl-muted)' }}
+            className="rounded-[2px] p-1.5"
           >
-            <X size={16} />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
-        {/* Body */}
         <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-2">
-          {/* Left: Prompt / Model Editor */}
-          <div className="flex flex-col gap-4 border-b border-slate-200 p-5 lg:border-b-0 lg:border-r dark:border-slate-800">
-            <div className="flex items-start gap-2 rounded-md border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900 dark:border-teal-900/70 dark:bg-teal-950/35 dark:text-teal-200">
-              <Wrench size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div
+            style={{
+              borderColor: 'var(--rl-border)',
+              backgroundColor: 'var(--rl-bg)',
+            }}
+            className="flex flex-col gap-4 border-b p-5 lg:border-b-0 lg:border-r"
+          >
+            <div
+              style={{
+                borderColor: 'var(--rl-accent)',
+                backgroundColor: 'var(--rl-accent-soft)',
+                color: 'var(--rl-ink)',
+              }}
+              className="flex items-start gap-2 rounded-[3px] border px-3 py-2 text-xs"
+            >
+              <Wrench
+                size={14}
+                style={{ color: 'var(--rl-accent)' }}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
               <span>
                 <strong>Safe Tool Replay:</strong> Real tools never execute during replay.{' '}
                 {recordedTools.length > 0
                   ? `Recorded outputs (${Array.from(new Set(recordedTools)).join(', ')}) are injected automatically.`
-                  : 'Any tool calls emitted will receive deterministic stub responses.'}
+                  : 'Any tool calls emitted receive deterministic stub responses.'}
               </span>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1 block font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                <span
+                  style={{ color: 'var(--rl-muted)' }}
+                  className="mb-1 block font-mono text-[11px] font-semibold uppercase"
+                >
                   Target Model
                 </span>
                 <input
-                  list="rewind-models"
+                  list="replaylab-models"
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
-                  className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0D11] dark:text-slate-100"
+                  style={{
+                    borderColor: 'var(--rl-border)',
+                    backgroundColor: 'var(--rl-elevated)',
+                    color: 'var(--rl-ink)',
+                  }}
+                  className="w-full rounded-[3px] border px-3 py-1.5 font-mono text-xs"
                 />
-                <datalist id="rewind-models">
+                <datalist id="replaylab-models">
                   {COMMON_MODELS.map((m) => (
                     <option key={m} value={m} />
                   ))}
@@ -159,7 +198,10 @@ export function ReplayModal({
               </label>
 
               <label className="block">
-                <span className="mb-1 block font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                <span
+                  style={{ color: 'var(--rl-muted)' }}
+                  className="mb-1 block font-mono text-[11px] font-semibold uppercase"
+                >
                   Temperature
                 </span>
                 <input
@@ -169,72 +211,116 @@ export function ReplayModal({
                   max="2"
                   value={temperature}
                   onChange={(e) => setTemperature(e.target.value)}
-                  className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0D11] dark:text-slate-100"
+                  style={{
+                    borderColor: 'var(--rl-border)',
+                    backgroundColor: 'var(--rl-elevated)',
+                    color: 'var(--rl-ink)',
+                  }}
+                  className="w-full rounded-[3px] border px-3 py-1.5 font-mono text-xs tabular-nums"
                 />
               </label>
             </div>
 
             <div>
-              <div className="mb-2 font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+              <div
+                style={{ color: 'var(--rl-muted)' }}
+                className="mb-2 font-mono text-[11px] font-semibold uppercase"
+              >
                 Edit Messages Before Step {fromStepIndex + 1}
               </div>
               <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
                 {messages.map((msg, idx) => (
                   <div
                     key={idx}
-                    className="rounded-md border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-[#0B0D11]"
+                    style={{
+                      borderColor: 'var(--rl-border)',
+                      backgroundColor: 'var(--rl-surface)',
+                    }}
+                    className="rounded-[3px] border p-2.5"
                   >
-                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                    <div
+                      style={{ color: 'var(--rl-muted)' }}
+                      className="mb-1 flex items-center justify-between font-mono text-[10px] font-semibold uppercase"
+                    >
                       <span>
                         {msg.role}
                         {msg.name ? ` (${msg.name})` : ''}
                       </span>
-                      <span>Message #{idx + 1}</span>
+                      <span className="tabular-nums">Message #{idx + 1}</span>
                     </div>
                     <textarea
                       rows={msg.role === 'system' ? 4 : 3}
                       value={msg.content ?? ''}
                       onChange={(e) => handleMessageEdit(idx, e.target.value)}
-                      className="w-full rounded border border-slate-200 bg-white p-2 font-mono text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-800 dark:bg-[#131720] dark:text-slate-100"
+                      style={{
+                        borderColor: 'var(--rl-border)',
+                        backgroundColor: 'var(--rl-elevated)',
+                        color: 'var(--rl-ink)',
+                      }}
+                      className="w-full rounded-[2px] border p-2 font-mono text-xs"
                     />
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-[#0B0D11]">
+            <div
+              style={{
+                borderColor: 'var(--rl-border)',
+                backgroundColor: 'var(--rl-surface)',
+              }}
+              className="space-y-2 rounded-[3px] border p-3"
+            >
               <label className="block">
-                <span className="mb-1 flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
-                  <KeyRound size={12} />
-                  <span>Optional Temporary Upstream API Key (In-Memory Only)</span>
+                <span
+                  style={{ color: 'var(--rl-muted)' }}
+                  className="mb-1 flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase"
+                >
+                  <Key size={12} aria-hidden="true" />
+                  <span>Temporary Upstream API Key (In-Memory Only)</span>
                 </span>
                 <input
                   type="password"
                   value={tempApiKey}
                   onChange={(e) => setTempApiKey(e.target.value)}
                   placeholder="sk-... (optional if OPENAI_API_KEY is in server .env)"
-                  className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-[#131720] dark:text-slate-100"
+                  style={{
+                    borderColor: 'var(--rl-border)',
+                    backgroundColor: 'var(--rl-elevated)',
+                    color: 'var(--rl-ink)',
+                  }}
+                  className="w-full rounded-[2px] border px-2.5 py-1.5 font-mono text-xs"
                 />
               </label>
 
               {detail.run.source === 'demo' && !tempApiKey.trim() && (
-                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                <label
+                  style={{ color: 'var(--rl-ink)' }}
+                  className="flex items-center gap-2 text-xs"
+                >
                   <input
                     type="checkbox"
                     checked={simulateDemoFix}
                     onChange={(e) => setSimulateDemoFix(e.target.checked)}
-                    className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                    style={{ accentColor: 'var(--rl-accent)' }}
                   />
                   <span>
-                    Simulate demo fix offline (no API key needed; labelled as simulated sample)
+                    Simulate sample fix offline (no API key needed, labelled as sample)
                   </span>
                 </label>
               )}
             </div>
 
             {error && (
-              <div className="flex items-start gap-2 rounded border border-rose-200 bg-rose-50 px-3 py-2 font-mono text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
-                <ShieldAlert size={14} className="mt-0.5 shrink-0" />
+              <div
+                style={{
+                  borderColor: 'var(--rl-err)',
+                  backgroundColor: 'var(--rl-err-soft)',
+                  color: 'var(--rl-err)',
+                }}
+                className="flex items-start gap-2 rounded-[2px] border px-3 py-2 font-mono text-xs"
+              >
+                <Warning size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
@@ -243,7 +329,12 @@ export function ReplayModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                style={{
+                  borderColor: 'var(--rl-border-strong)',
+                  backgroundColor: 'var(--rl-surface)',
+                  color: 'var(--rl-ink)',
+                }}
+                className="rounded-[3px] border px-3 py-1.5 text-xs font-medium"
               >
                 Cancel
               </button>
@@ -251,53 +342,81 @@ export function ReplayModal({
                 type="button"
                 disabled={running}
                 onClick={handleRunReplay}
-                className="inline-flex items-center gap-1.5 rounded-md bg-teal-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--rl-accent)',
+                  color: 'var(--rl-accent-ink)',
+                }}
+                className="inline-flex items-center gap-1.5 rounded-[3px] px-4 py-1.5 text-xs font-medium disabled:opacity-50"
               >
-                <Play size={13} />
+                <Play size={13} weight="fill" aria-hidden="true" />
                 <span>{running ? 'Replaying...' : 'Run Replay'}</span>
               </button>
             </div>
           </div>
 
-          {/* Right: Side-by-Side Diff Result */}
-          <div className="flex flex-col gap-3 bg-slate-50 p-5 dark:bg-[#0B0D11]">
+          <div
+            style={{ backgroundColor: 'var(--rl-surface)' }}
+            className="flex flex-col gap-3 p-5"
+          >
             {!comparison ? (
-              <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <div
+                style={{
+                  borderColor: 'var(--rl-border-strong)',
+                  backgroundColor: 'var(--rl-bg)',
+                }}
+                className="flex flex-1 flex-col items-center justify-center rounded-[3px] border border-dashed p-8 text-center"
+              >
+                <p style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
                   Edit prompt or model on the left and click Run Replay
                 </p>
-                <p className="mt-1 max-w-sm text-[11px] text-slate-500 dark:text-slate-400">
-                  Rewind compares the original outcome side-by-side against your forked replay and
-                  tracks token and latency deltas.
+                <p
+                  style={{ color: 'var(--rl-muted)' }}
+                  className="mt-1.5 max-w-sm text-[11px] leading-relaxed"
+                >
+                  Replaylab compares the original response against your forked replay and tracks
+                  token and latency deltas without invoking real tools.
                 </p>
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-[#12161F]">
+                <div
+                  style={{
+                    borderColor: 'var(--rl-border)',
+                    backgroundColor: 'var(--rl-elevated)',
+                  }}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border p-3"
+                >
                   <div className="flex items-center gap-2">
                     <RunStatusBadge status={comparison.originalRun.status} />
-                    <ArrowRight size={14} className="text-slate-400" />
+                    <ArrowRight
+                      size={14}
+                      style={{ color: 'var(--rl-muted)' }}
+                      aria-hidden="true"
+                    />
                     <RunStatusBadge status={comparison.replayedRun.status} />
                   </div>
-                  <div className="flex gap-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                  <div
+                    style={{ color: 'var(--rl-muted)' }}
+                    className="flex gap-3 font-mono text-[11px] tabular-nums"
+                  >
                     <span>
                       tokens:{' '}
                       <strong
-                        className={
-                          comparison.tokenDelta <= 0 ? 'text-emerald-600 dark:text-emerald-400' : ''
-                        }
+                        style={{
+                          color: comparison.tokenDelta <= 0 ? 'var(--rl-ok)' : 'var(--rl-ink)',
+                        }}
                       >
-                        {comparison.tokenDelta >= 0 ? `+${comparison.tokenDelta}` : comparison.tokenDelta}
+                        {comparison.tokenDelta >= 0
+                          ? `+${comparison.tokenDelta}`
+                          : comparison.tokenDelta}
                       </strong>
                     </span>
                     <span>
                       latency:{' '}
                       <strong
-                        className={
-                          comparison.latencyDeltaMs <= 0
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : ''
-                        }
+                        style={{
+                          color: comparison.latencyDeltaMs <= 0 ? 'var(--rl-ok)' : 'var(--rl-ink)',
+                        }}
                       >
                         {comparison.latencyDeltaMs >= 0
                           ? `+${comparison.latencyDeltaMs}ms`
@@ -308,29 +427,46 @@ export function ReplayModal({
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                  <span
+                    style={{ color: 'var(--rl-muted)' }}
+                    className="font-mono text-[11px] font-semibold uppercase"
+                  >
                     Output Diff
                   </span>
-                  <div className="flex gap-1 rounded border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-[#12161F]">
+                  <div
+                    style={{
+                      borderColor: 'var(--rl-border)',
+                      backgroundColor: 'var(--rl-bg)',
+                    }}
+                    className="flex gap-1 rounded-[3px] border p-0.5"
+                  >
                     <button
                       type="button"
                       onClick={() => setDiffMode('split')}
-                      className={`rounded px-2 py-0.5 font-mono text-[10px] ${
+                      style={
                         diffMode === 'split'
-                          ? 'bg-slate-900 text-white dark:bg-slate-700'
-                          : 'text-slate-500'
-                      }`}
+                          ? {
+                              backgroundColor: 'var(--rl-accent)',
+                              color: 'var(--rl-accent-ink)',
+                            }
+                          : { color: 'var(--rl-muted)' }
+                      }
+                      className="rounded-[2px] px-2 py-0.5 font-mono text-[10px] font-medium"
                     >
                       Side-by-Side
                     </button>
                     <button
                       type="button"
                       onClick={() => setDiffMode('unified')}
-                      className={`rounded px-2 py-0.5 font-mono text-[10px] ${
+                      style={
                         diffMode === 'unified'
-                          ? 'bg-slate-900 text-white dark:bg-slate-700'
-                          : 'text-slate-500'
-                      }`}
+                          ? {
+                              backgroundColor: 'var(--rl-accent)',
+                              color: 'var(--rl-accent-ink)',
+                            }
+                          : { color: 'var(--rl-muted)' }
+                      }
+                      className="rounded-[2px] px-2 py-0.5 font-mono text-[10px] font-medium"
                     >
                       Line Diff
                     </button>
@@ -339,35 +475,80 @@ export function ReplayModal({
 
                 {diffMode === 'split' ? (
                   <div className="grid flex-1 gap-3 sm:grid-cols-2">
-                    <div className="flex flex-col rounded-md border border-rose-200 bg-white dark:border-rose-900/60 dark:bg-[#12161F]">
-                      <div className="border-b border-rose-100 px-3 py-1.5 font-mono text-[11px] font-semibold text-rose-700 dark:border-rose-900/40 dark:text-rose-300">
+                    <div
+                      style={{
+                        borderColor: 'var(--rl-err)',
+                        backgroundColor: 'var(--rl-bg)',
+                      }}
+                      className="flex flex-col rounded-[3px] border"
+                    >
+                      <div
+                        style={{
+                          borderColor: 'var(--rl-border)',
+                          backgroundColor: 'var(--rl-err-soft)',
+                          color: 'var(--rl-err)',
+                        }}
+                        className="border-b px-3 py-1.5 font-mono text-[11px] font-semibold"
+                      >
                         Original ({comparison.originalRun.model})
                       </div>
-                      <pre className="max-h-72 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs text-slate-800 dark:text-slate-200">
+                      <pre
+                        style={{ color: 'var(--rl-ink)' }}
+                        className="max-h-72 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs"
+                      >
                         {comparison.originalOutputText}
                       </pre>
                     </div>
-                    <div className="flex flex-col rounded-md border border-emerald-200 bg-white dark:border-emerald-900/60 dark:bg-[#12161F]">
-                      <div className="border-b border-emerald-100 px-3 py-1.5 font-mono text-[11px] font-semibold text-emerald-700 dark:border-emerald-900/40 dark:text-emerald-300">
+                    <div
+                      style={{
+                        borderColor: 'var(--rl-ok)',
+                        backgroundColor: 'var(--rl-bg)',
+                      }}
+                      className="flex flex-col rounded-[3px] border"
+                    >
+                      <div
+                        style={{
+                          borderColor: 'var(--rl-border)',
+                          backgroundColor: 'var(--rl-ok-soft)',
+                          color: 'var(--rl-ok)',
+                        }}
+                        className="border-b px-3 py-1.5 font-mono text-[11px] font-semibold"
+                      >
                         Replayed ({comparison.replayedRun.model})
                       </div>
-                      <pre className="max-h-72 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs text-slate-800 dark:text-slate-200">
+                      <pre
+                        style={{ color: 'var(--rl-ink)' }}
+                        className="max-h-72 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs"
+                      >
                         {comparison.replayedOutputText}
                       </pre>
                     </div>
                   </div>
                 ) : (
-                  <div className="max-h-72 flex-1 overflow-auto rounded-md border border-slate-200 bg-white p-2 font-mono text-xs dark:border-slate-800 dark:bg-[#12161F]">
+                  <div
+                    style={{
+                      borderColor: 'var(--rl-border)',
+                      backgroundColor: 'var(--rl-bg)',
+                    }}
+                    className="max-h-72 flex-1 overflow-auto rounded-[3px] border p-2 font-mono text-xs"
+                  >
                     {comparison.diffLines.map((line, i) => (
                       <div
                         key={i}
-                        className={`whitespace-pre-wrap break-words px-2 py-0.5 ${
+                        style={
                           line.type === 'added'
-                            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            ? {
+                                backgroundColor: 'var(--rl-ok-soft)',
+                                color: 'var(--rl-ok)',
+                              }
                             : line.type === 'removed'
-                            ? 'bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
-                            : 'text-slate-600 dark:text-slate-300'
-                        }`}
+                            ? {
+                                backgroundColor: 'var(--rl-err-soft)',
+                                color: 'var(--rl-err)',
+                              }
+                            : { color: 'var(--rl-muted)' }
+                        }
+                        className="whitespace-pre-wrap break-words px-2 py-0.5"
                       >
                         {line.type === 'added' ? '+ ' : line.type === 'removed' ? '- ' : '  '}
                         {line.text}
@@ -377,16 +558,23 @@ export function ReplayModal({
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                  <span className="font-mono text-[11px] text-slate-500">
+                  <span
+                    style={{ color: 'var(--rl-muted)' }}
+                    className="font-mono text-[11px] tabular-nums"
+                  >
                     Tool stubs injected: {comparison.injectedToolStubs.length}
                   </span>
                   <button
                     type="button"
                     onClick={() => onSaveFixAsTest(comparison)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#181D27] dark:text-slate-100"
+                    style={{
+                      backgroundColor: 'var(--rl-accent)',
+                      color: 'var(--rl-accent-ink)',
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-[3px] px-3.5 py-1.5 text-xs font-medium"
                   >
-                    <FlaskConical size={13} />
-                    <span>Save Fixed Run as Test</span>
+                    <Flask size={13} aria-hidden="true" />
+                    <span>Turn Fixed Run into CI Test</span>
                   </button>
                 </div>
               </>

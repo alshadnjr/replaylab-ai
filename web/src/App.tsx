@@ -1,21 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AgentRun, ChatMessage, ReplayComparison, RunDetail } from '@rewind/shared';
-import { rewindApi, type RegressionTestListItem } from './api';
-import { HeaderBar } from './components/HeaderBar';
+import type { AgentRun, ChatMessage, ReplayComparison, RunDetail } from '@replaylab-ai/shared';
+import { replaylabApi, type RegressionTestListItem } from './api';
+import { HeaderBar, type AppTab } from './components/HeaderBar';
+import { LegalView } from './components/LegalView';
+import { OverviewView } from './components/OverviewView';
+import { ReplayModal } from './components/ReplayModal';
 import { RunList } from './components/RunList';
 import { RunTimeline } from './components/RunTimeline';
-import { StepInspector } from './components/StepInspector';
-import { ReplayModal } from './components/ReplayModal';
 import { SaveTestModal } from './components/SaveTestModal';
+import { StepInspector } from './components/StepInspector';
 import { TestsView } from './components/TestsView';
 
 export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    const saved = localStorage.getItem('rewind-theme');
+    const saved =
+      localStorage.getItem('replaylab-theme') || localStorage.getItem('rewind-theme');
     if (saved === 'light' || saved === 'dark') return saved;
-    return 'dark';
+    return 'light';
   });
-  const [activeTab, setActiveTab] = useState<'runs' | 'tests'>('runs');
+  const [activeTab, setActiveTab] = useState<AppTab>('runs');
   const [runs, setRuns] = useState<AgentRun[]>([]);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RunDetail | null>(null);
@@ -42,7 +45,7 @@ export default function App() {
     const root = document.documentElement;
     if (theme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
-    localStorage.setItem('rewind-theme', theme);
+    localStorage.setItem('replaylab-theme', theme);
   }, [theme]);
 
   const showToast = useCallback((kind: 'ok' | 'err', text: string) => {
@@ -54,7 +57,7 @@ export default function App() {
     setLoadingRuns(true);
     setRunsError(null);
     try {
-      const res = await rewindApi.listRuns({
+      const res = await replaylabApi.listRuns({
         status: statusFilter,
         source: sourceFilter,
         q: searchQuery,
@@ -65,7 +68,7 @@ export default function App() {
         return res.runs[0]?.id ?? null;
       });
     } catch (err) {
-      setRunsError(err instanceof Error ? err.message : 'Unable to reach Rewind server');
+      setRunsError(err instanceof Error ? err.message : 'Unable to reach Replaylab server');
     } finally {
       setLoadingRuns(false);
     }
@@ -74,7 +77,7 @@ export default function App() {
   const fetchTests = useCallback(async () => {
     setLoadingTests(true);
     try {
-      const res = await rewindApi.listTests();
+      const res = await replaylabApi.listTests();
       setTests(res.tests);
     } catch {
       // Non-fatal on initial load
@@ -95,7 +98,7 @@ export default function App() {
     }
     let active = true;
     setLoadingDetail(true);
-    rewindApi
+    replaylabApi
       .getRun(selectedRunId)
       .then((res) => {
         if (!active) return;
@@ -126,27 +129,34 @@ export default function App() {
 
       if (e.key === '/' && !inInput) {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        setActiveTab('runs');
+        setTimeout(() => searchInputRef.current?.focus(), 0);
         return;
       }
       if (inInput) return;
 
       if (e.key === 't') {
         setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-      } else if ((e.key === 'j' || e.key === 'ArrowDown') && stepsCount > 0) {
+      } else if ((e.key === 'j' || e.key === 'ArrowDown') && stepsCount > 0 && activeTab === 'runs') {
         e.preventDefault();
         setSelectedStepIndex((i) => Math.min(stepsCount - 1, i + 1));
-      } else if ((e.key === 'k' || e.key === 'ArrowUp') && stepsCount > 0) {
+      } else if ((e.key === 'k' || e.key === 'ArrowUp') && stepsCount > 0 && activeTab === 'runs') {
         e.preventDefault();
         setSelectedStepIndex((i) => Math.max(0, i - 1));
-      } else if (e.key === 'r' && detail && replayStepIndex === null) {
+      } else if (
+        e.key === 'r' &&
+        detail &&
+        replayStepIndex === null &&
+        saveTestTarget === null &&
+        activeTab === 'runs'
+      ) {
         e.preventDefault();
         setReplayStepIndex(selectedStepIndex);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stepsCount, detail, replayStepIndex, selectedStepIndex]);
+  }, [stepsCount, detail, replayStepIndex, saveTestTarget, selectedStepIndex, activeTab]);
 
   const hasDemoRuns = useMemo(() => runs.some((r) => r.source === 'demo'), [runs]);
   const selectedStep = detail?.steps.find((s) => s.stepIndex === selectedStepIndex) ?? detail?.steps[0];
@@ -154,7 +164,7 @@ export default function App() {
 
   const handleDeleteRun = async (id: string) => {
     try {
-      await rewindApi.deleteRun(id);
+      await replaylabApi.deleteRun(id);
       showToast('ok', `Deleted run ${id}`);
       await fetchRuns();
     } catch (err) {
@@ -173,11 +183,11 @@ export default function App() {
   const handleLoadDemo = useCallback(async () => {
     setDemoLoading(true);
     try {
-      const res = await rewindApi.seedDemo();
+      const res = await replaylabApi.seedDemo();
       await Promise.all([fetchRuns(), fetchTests()]);
-      showToast('ok', `Loaded ${res.seededRuns} sample failure runs (Demo Mode)`);
+      showToast('ok', `Loaded ${res.seededRuns} labelled sample failure runs`);
     } catch (err) {
-      showToast('err', err instanceof Error ? err.message : 'Failed to load demo traces');
+      showToast('err', err instanceof Error ? err.message : 'Failed to load sample failures');
     } finally {
       setDemoLoading(false);
     }
@@ -186,18 +196,24 @@ export default function App() {
   const handleClearDemo = useCallback(async () => {
     setDemoLoading(true);
     try {
-      await rewindApi.clearDemo();
+      await replaylabApi.clearDemo();
       await fetchRuns();
-      showToast('ok', 'Cleared sample demo traces');
+      showToast('ok', 'Cleared sample failure traces');
     } catch (err) {
-      showToast('err', err instanceof Error ? err.message : 'Failed to clear demo traces');
+      showToast('err', err instanceof Error ? err.message : 'Failed to clear sample traces');
     } finally {
       setDemoLoading(false);
     }
   }, [fetchRuns, showToast]);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#0B0D11] dark:text-slate-100">
+    <div
+      style={{
+        backgroundColor: 'var(--rl-bg)',
+        color: 'var(--rl-ink)',
+      }}
+      className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden"
+    >
       <HeaderBar
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -214,17 +230,27 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-4 right-4 z-50 rounded-md border px-3.5 py-2 font-mono text-xs shadow-lg ${
+          aria-live="polite"
+          style={
             toast.kind === 'ok'
-              ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
-              : 'border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200'
-          }`}
+              ? {
+                  borderColor: 'var(--rl-ok)',
+                  backgroundColor: 'var(--rl-ok-soft)',
+                  color: 'var(--rl-ok)',
+                }
+              : {
+                  borderColor: 'var(--rl-err)',
+                  backgroundColor: 'var(--rl-err-soft)',
+                  color: 'var(--rl-err)',
+                }
+          }
+          className="fixed bottom-4 right-4 z-50 rounded-[3px] border px-3.5 py-2 font-mono text-xs font-medium"
         >
           {toast.text}
         </div>
       )}
 
-      {activeTab === 'runs' ? (
+      {activeTab === 'runs' && (
         <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
           <RunList
             runs={runs}
@@ -253,15 +279,19 @@ export default function App() {
               onOpenReplay={(idx) => setReplayStepIndex(idx)}
               onOpenSaveTest={(idx) => setSaveTestTarget({ stepIndex: idx })}
             />
-            {detail && <StepInspector step={selectedStep} />}
+            {(detail || loadingDetail) && (
+              <StepInspector step={selectedStep} loading={loadingDetail} />
+            )}
           </div>
         </main>
-      ) : (
+      )}
+
+      {activeTab === 'tests' && (
         <TestsView
           tests={tests}
           loading={loadingTests}
           onRunTests={async (mode, optionalKey) => {
-            const summary = await rewindApi.runTests(mode, optionalKey);
+            const summary = await replaylabApi.runTests(mode, optionalKey);
             await fetchTests();
             showToast(
               summary.failed === 0 ? 'ok' : 'err',
@@ -269,10 +299,32 @@ export default function App() {
             );
           }}
           onDeleteTest={async (id) => {
-            await rewindApi.deleteTest(id);
+            await replaylabApi.deleteTest(id);
             await fetchTests();
             showToast('ok', `Removed test ${id}`);
           }}
+        />
+      )}
+
+      {activeTab === 'overview' && (
+        <OverviewView
+          proxyBaseUrl={proxyBaseUrl}
+          testCount={tests.length}
+          hasDemoRuns={hasDemoRuns}
+          demoLoading={demoLoading}
+          onOpenTraces={() => setActiveTab('runs')}
+          onOpenTests={() => setActiveTab('tests')}
+          onLoadDemo={() => void handleLoadDemo()}
+          onOpenPrivacy={() => setActiveTab('privacy')}
+          onOpenTerms={() => setActiveTab('terms')}
+        />
+      )}
+
+      {(activeTab === 'privacy' || activeTab === 'terms') && (
+        <LegalView
+          mode={activeTab}
+          onModeChange={setActiveTab}
+          onBackToTraces={() => setActiveTab('runs')}
         />
       )}
 

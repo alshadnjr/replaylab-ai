@@ -1,6 +1,12 @@
 import React from 'react';
-import { AlertCircle, Database, RefreshCw, Search, Terminal } from 'lucide-react';
-import type { AgentRun } from '@rewind/shared';
+import {
+  ArrowsClockwise,
+  Database,
+  MagnifyingGlass,
+  Terminal,
+  Warning,
+} from '@phosphor-icons/react';
+import type { AgentRun } from '@replaylab-ai/shared';
 import { RunSourceBadge, RunStatusBadge } from './StatusBadges';
 
 interface RunListProps {
@@ -44,28 +50,35 @@ export function RunList({
   return (
     <aside
       aria-label="Captured agent runs"
-      className="flex h-full w-full flex-col border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-[#10131A] lg:w-96 lg:shrink-0 lg:border-b-0 lg:border-r"
+      style={{
+        backgroundColor: 'var(--rl-surface)',
+        borderColor: 'var(--rl-border)',
+      }}
+      className="flex max-h-[38vh] w-full flex-col border-b lg:h-full lg:max-h-none lg:w-[340px] lg:max-w-[360px] lg:shrink-0 lg:border-b-0 lg:border-r"
     >
-      <div className="space-y-2.5 border-b border-slate-200 p-3 dark:border-slate-800">
+      <div
+        style={{ borderColor: 'var(--rl-border)' }}
+        className="space-y-2 border-b p-3"
+      >
         <div className="flex items-center justify-between">
-          <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Captured Runs ({runs.length})
+          <h2 className="tabular-nums font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--rl-muted)]">
+            Runs ({runs.length})
           </h2>
           <button
             type="button"
             onClick={onRetry}
             aria-label="Refresh runs"
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="inline-flex items-center gap-1 rounded-[2px] px-1.5 py-0.5 text-xs text-[var(--rl-muted)] hover:bg-[var(--rl-hover)] hover:text-[var(--rl-ink)]"
           >
-            <RefreshCw size={12} aria-hidden="true" />
+            <ArrowsClockwise size={12} aria-hidden="true" />
             <span>Refresh</span>
           </button>
         </div>
 
         <div className="relative">
-          <Search
+          <MagnifyingGlass
             size={14}
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--rl-muted)]"
             aria-hidden="true"
           />
           <input
@@ -73,94 +86,153 @@ export function RunList({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Filter runs, models, errors... (/)"
+            placeholder="Filter runs, models, errors (/)"
             aria-label="Search captured runs"
-            className="w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder-slate-400 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0D11] dark:text-slate-100"
+            style={{
+              backgroundColor: 'var(--rl-bg)',
+              borderColor: 'var(--rl-border)',
+              color: 'var(--rl-ink)',
+            }}
+            className="w-full rounded-[3px] border py-1.5 pl-8 pr-2.5 text-xs placeholder:text-[var(--rl-muted)] focus:border-[var(--rl-accent)]"
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {(['all', 'failed', 'completed'] as const).map((status) => (
-            <button
-              key={status}
-              type="button"
-              onClick={() => onStatusFilterChange(status)}
-              className={`rounded px-2 py-0.5 font-mono text-[11px] capitalize transition-colors ${
-                statusFilter === status
-                  ? 'bg-slate-900 text-white dark:bg-teal-500/20 dark:text-teal-300 dark:ring-1 dark:ring-teal-500/40'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/70 dark:text-slate-400 dark:hover:bg-slate-800'
-              }`}
-            >
-              {status}
-            </button>
-          ))}
-          <span className="mx-0.5 border-l border-slate-200 dark:border-slate-700" />
-          {(['all', 'proxy', 'replay', 'demo'] as const).map((src) => (
-            <button
-              key={src}
-              type="button"
-              onClick={() => onSourceFilterChange(src)}
-              className={`rounded px-2 py-0.5 font-mono text-[11px] capitalize transition-colors ${
-                sourceFilter === src
-                  ? 'bg-slate-900 text-white dark:bg-slate-700 dark:text-slate-100'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/70 dark:text-slate-400 dark:hover:bg-slate-800'
-              }`}
-            >
-              {src === 'demo' ? 'sample' : src}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-1">
+          {(['all', 'failed', 'completed'] as const).map((status) => {
+            const active = statusFilter === status;
+            return (
+              <button
+                key={status}
+                type="button"
+                onClick={() => onStatusFilterChange(status)}
+                style={{
+                  backgroundColor: active ? 'var(--rl-accent-soft)' : 'var(--rl-bg)',
+                  borderColor: active ? 'var(--rl-accent)' : 'var(--rl-border)',
+                  color: active ? 'var(--rl-accent)' : 'var(--rl-muted)',
+                }}
+                className="rounded-[2px] border px-2 py-0.5 font-mono text-[10px] capitalize hover:text-[var(--rl-ink)]"
+              >
+                {status}
+              </button>
+            );
+          })}
+          <span
+            style={{ borderColor: 'var(--rl-border)' }}
+            className="mx-0.5 h-3 border-l"
+            aria-hidden="true"
+          />
+          {(['all', 'proxy', 'replay', 'demo'] as const).map((src) => {
+            const active = sourceFilter === src;
+            return (
+              <button
+                key={src}
+                type="button"
+                onClick={() => onSourceFilterChange(src)}
+                style={{
+                  backgroundColor: active ? 'var(--rl-elevated)' : 'var(--rl-bg)',
+                  borderColor: active ? 'var(--rl-border-strong)' : 'var(--rl-border)',
+                  color: active ? 'var(--rl-ink)' : 'var(--rl-muted)',
+                }}
+                className="rounded-[2px] border px-2 py-0.5 font-mono text-[10px] capitalize hover:text-[var(--rl-ink)]"
+              >
+                {src === 'demo' ? 'sample' : src}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2">
+      <div className="flex-1 overflow-y-auto">
         {loading && runs.length === 0 ? (
-          <div className="space-y-2 p-2" role="status" aria-live="polite">
-            {[1, 2, 3].map((i) => (
+          <div className="space-y-2 p-2.5" role="status" aria-busy="true" aria-label="Loading runs">
+            {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
-                className="h-20 animate-pulse rounded-md border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800/40"
-              />
+                style={{
+                  backgroundColor: 'var(--rl-elevated)',
+                  borderColor: 'var(--rl-border)',
+                }}
+                className="space-y-2 rounded-[3px] border p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div
+                    style={{ backgroundColor: 'var(--rl-hover)' }}
+                    className="h-3 w-44 rounded-[2px]"
+                  />
+                  <div
+                    style={{ backgroundColor: 'var(--rl-hover)' }}
+                    className="h-3 w-14 rounded-[2px]"
+                  />
+                </div>
+                <div
+                  style={{ backgroundColor: 'var(--rl-hover)' }}
+                  className="h-2.5 w-28 rounded-[2px]"
+                />
+                <div
+                  style={{ backgroundColor: 'var(--rl-hover)' }}
+                  className="h-2 w-36 rounded-[2px]"
+                />
+              </div>
             ))}
           </div>
         ) : error ? (
-          <div className="m-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+          <div
+            style={{
+              backgroundColor: 'var(--rl-err-soft)',
+              borderColor: 'var(--rl-err)',
+              color: 'var(--rl-err)',
+            }}
+            className="m-2.5 rounded-[3px] border p-3 text-xs"
+          >
             <div className="flex items-center gap-1.5 font-semibold">
-              <AlertCircle size={14} />
+              <Warning size={14} aria-hidden="true" />
               <span>Failed to load traces</span>
             </div>
-            <p className="mt-1 text-rose-700 dark:text-rose-300">{error}</p>
+            <p className="mt-1">{error}</p>
             <button
               type="button"
               onClick={onRetry}
-              className="mt-2 rounded bg-rose-600 px-2.5 py-1 font-medium text-white hover:bg-rose-700"
+              style={{
+                backgroundColor: 'var(--rl-err)',
+                color: 'var(--rl-bg)',
+              }}
+              className="mt-2 rounded-[3px] px-2.5 py-1 font-medium"
             >
               Retry
             </button>
           </div>
         ) : runs.length === 0 ? (
-          <div className="m-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-xs dark:border-slate-700 dark:bg-[#0B0D11]">
-            <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
-              <Terminal size={14} className="text-teal-600 dark:text-teal-400" />
-              <span>No runs match filters</span>
+          <div
+            style={{
+              backgroundColor: 'var(--rl-elevated)',
+              borderColor: 'var(--rl-border-strong)',
+            }}
+            className="m-2.5 rounded-[3px] border border-dashed p-4 text-xs"
+          >
+            <div className="flex items-center gap-1.5 font-semibold text-[var(--rl-ink)]">
+              <Terminal size={14} style={{ color: 'var(--rl-accent)' }} aria-hidden="true" />
+              <span>No runs match current filters</span>
             </div>
-            <p className="mt-1.5 leading-relaxed text-slate-600 dark:text-slate-400">
-              Point any OpenAI SDK client to{' '}
-              <code className="rounded bg-slate-200 px-1 py-0.5 font-mono text-[11px] dark:bg-slate-800">
-                http://127.0.0.1:4100/v1
-              </code>{' '}
-              or load realistic sample agent failures.
+            <p className="mt-1.5 leading-relaxed text-[var(--rl-muted)]">
+              Point any OpenAI client <code className="font-mono">baseURL</code> to{' '}
+              <code className="font-mono text-[var(--rl-ink)]">http://127.0.0.1:4100/v1</code> or
+              load sample agent failures.
             </p>
             <button
               type="button"
               onClick={onLoadDemo}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700"
+              style={{
+                backgroundColor: 'var(--rl-accent)',
+                color: 'var(--rl-accent-ink)',
+              }}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-[3px] px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-accent-hover)]"
             >
-              <Database size={13} />
+              <Database size={13} aria-hidden="true" />
               <span>Load Sample Failures (No API Key)</span>
             </button>
           </div>
         ) : (
-          <ul className="space-y-1.5">
+          <ul className="divide-y divide-[var(--rl-border)]">
             {runs.map((run) => {
               const selected = run.id === selectedRunId;
               return (
@@ -169,14 +241,18 @@ export function RunList({
                     type="button"
                     onClick={() => onSelectRun(run.id)}
                     aria-current={selected ? 'true' : undefined}
-                    className={`w-full rounded-md border p-3 text-left transition-colors ${
-                      selected
-                        ? 'border-teal-500 bg-teal-50/70 dark:border-teal-500/70 dark:bg-teal-950/25'
-                        : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-[#131720] dark:hover:border-slate-700'
-                    }`}
+                    style={{
+                      backgroundColor: selected ? 'var(--rl-elevated)' : 'transparent',
+                    }}
+                    className="w-full px-3 py-2.5 text-left hover:bg-[var(--rl-hover)]"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="line-clamp-1 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      <span
+                        style={{
+                          color: selected ? 'var(--rl-accent)' : 'var(--rl-ink)',
+                        }}
+                        className="line-clamp-1 text-xs font-semibold"
+                      >
                         {run.name}
                       </span>
                       <RunStatusBadge status={run.status} />
@@ -184,23 +260,36 @@ export function RunList({
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       <RunSourceBadge source={run.source} />
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      <span
+                        style={{
+                          backgroundColor: 'var(--rl-bg)',
+                          borderColor: 'var(--rl-border)',
+                          color: 'var(--rl-muted)',
+                        }}
+                        className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px]"
+                      >
                         {run.model}
                       </span>
                       {run.parentRunId && (
-                        <span className="font-mono text-[10px] text-teal-700 dark:text-teal-400">
+                        <span
+                          style={{ color: 'var(--rl-accent)' }}
+                          className="tabular-nums font-mono text-[10px]"
+                        >
                           fork @{run.forkedFromStepIndex !== null ? run.forkedFromStepIndex + 1 : '?'}
                         </span>
                       )}
                     </div>
 
                     {run.errorSummary && (
-                      <p className="mt-1.5 line-clamp-1 font-mono text-[11px] text-rose-600 dark:text-rose-400">
+                      <p
+                        style={{ color: 'var(--rl-err)' }}
+                        className="mt-1 line-clamp-1 font-mono text-[11px]"
+                      >
                         {run.errorSummary}
                       </p>
                     )}
 
-                    <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                    <div className="tabular-nums mt-1.5 flex items-center justify-between font-mono text-[10px] text-[var(--rl-muted)]">
                       <span>
                         {run.stepCount} step{run.stepCount === 1 ? '' : 's'} · {run.totalTokens} tok ·{' '}
                         {run.totalLatencyMs}ms

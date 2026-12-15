@@ -4,19 +4,19 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import type { Express, NextFunction, Request, Response } from 'express';
-import type { RewindConfig } from './config.js';
-import { RewindStore } from './db.js';
+import type { ReplaylabConfig } from './config.js';
+import { ReplaylabStore } from './db.js';
 import { createProxyRouter } from './proxy.js';
 import { createApiRouter } from './api.js';
 import { seedDemoData } from './demo.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function createApp(config: RewindConfig, customStore?: RewindStore): {
+export function createApp(config: ReplaylabConfig, customStore?: ReplaylabStore): {
   app: Express;
-  store: RewindStore;
+  store: ReplaylabStore;
 } {
-  const store = customStore ?? new RewindStore(config.dbPath);
+  const store = customStore ?? new ReplaylabStore(config.dbPath);
   if (config.demoSeed && store.listRuns().length === 0) {
     seedDemoData(store, { testsDir: config.testsDir, exportSampleTest: false });
   }
