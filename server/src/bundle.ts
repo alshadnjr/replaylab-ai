@@ -80,20 +80,22 @@ const BundleRequestBodySchema = z
   .object({
     model: z.string().min(1).max(200),
     messages: z.array(BundleMessageSchema).max(250),
-    tools: z.array(z.record(z.unknown())).max(100).optional(),
-    tool_choice: z.union([z.string(), z.record(z.unknown())]).optional(),
+    tools: z.array(z.record(z.string(), z.unknown())).max(100).optional(),
+    tool_choice: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
     temperature: z.number().min(0).max(2).optional(),
     max_tokens: z.number().int().min(1).max(1_000_000).optional(),
     max_output_tokens: z.number().int().min(1).max(1_000_000).optional(),
     stream: z.boolean().optional(),
-    response_format: z.record(z.unknown()).optional(),
-    input: z.union([z.string().max(500_000), z.array(z.record(z.unknown())).max(250)]).optional(),
+    response_format: z.record(z.string(), z.unknown()).optional(),
+    input: z
+      .union([z.string().max(500_000), z.array(z.record(z.string(), z.unknown())).max(250)])
+      .optional(),
     instructions: z.string().max(200_000).optional(),
     previous_response_id: z.string().max(200).optional(),
     top_p: z.number().min(0).max(1).optional(),
     n: z.number().int().min(1).max(16).optional(),
     stop: z.union([z.string(), z.array(z.string())]).optional(),
-    metadata: z.record(z.string()).optional(),
+    metadata: z.record(z.string(), z.string()).optional(),
   })
   .strict();
 
@@ -129,9 +131,9 @@ const BundleStepSchema = z
     promptTokens: z.number().int().min(0),
     completionTokens: z.number().int().min(0),
     totalTokens: z.number().int().min(0),
-    requestHeaders: z.record(z.string().max(16_384)),
+    requestHeaders: z.record(z.string(), z.string().max(16_384)),
     requestBody: BundleRequestBodySchema,
-    responseBody: z.record(z.unknown()).nullable(),
+    responseBody: z.record(z.string(), z.unknown()).nullable(),
     assistantText: z.string().max(500_000).nullable(),
     toolCalls: z.array(BundleToolCallSchema).max(64),
     toolResultName: z.string().max(200).nullable(),
