@@ -8,7 +8,7 @@ Fresh Clone Directory: `/tmp/replaylab-qa-fresh`
 
 ## Launch Verdict: **Ready with known issues**
 
-Core capture (`/v1/chat/completions`, `/v1/responses`), secret redaction, non-executing step-`k` replay with tool-stub overrides, regression export/CLI execution, `.replaylab-bundle.json` export/import hardening, `DESIGN.md` layout/contrast/hit-areas, XSS escaping, and localhost/CORS protections all passed verification on a clean clone. Before tagging a public release, note three non-blocking items: `zod` carries 1 High severity `npm audit` advisory (`GHSA-mrhx-c7xc-m3w5`, fix requires breaking `zod@4.x` upgrade), PRs `#4` and `#5` remain unmerged on `redesign`, and `.github/workflows/ci.yml` only triggers on `main`/`redesign` branches rather than `qa/*`.
+Core capture (`/v1/chat/completions`, `/v1/responses`), secret redaction, non-executing step-`k` replay with tool-stub overrides, regression export/CLI execution, `.replaylab-bundle.json` export/import hardening, `DESIGN.md` layout/contrast/hit-areas, XSS escaping, and localhost/CORS protections all passed verification on a clean clone. In the post-QA hardening pass on `qa/final`, `zod` was upgraded to patched `4.6.7` (`0` npm audit vulnerabilities), CORS disallowed-origin behavior was covered by automated tests, CI triggers were expanded to all branches and pull requests, and README quickstart was updated to clone the default branch.
 
 ---
 
@@ -19,10 +19,10 @@ Core capture (`/v1/chat/completions`, `/v1/responses`), secret redaction, non-ex
 | Fresh Clone & Install | Cloned `-b qa/final` into empty `/tmp/replaylab-qa-fresh`, ran `npm install` | PASS | `338` packages audited; exited `0` |
 | README Quickstart (`dev`) | Ran `npm run dev` verbatim from fresh clone; verified API & Vite UI | PASS | `http://127.0.0.1:4100/api/health` (`200`), `http://127.0.0.1:4101/` (`200`) |
 | Lint & Typecheck | Ran `npm run lint` and `npm run typecheck` | PASS | `0` ESLint errors/warnings; `tsc` passed across `shared`, `server`, `web` |
-| Unit & Integration Tests | Ran `npm test` across all server test files | PASS | **15 passed, 0 failed** (`proxy`, `responses`, `replay`, `replay-stubs`, `bundle`, `regression`, `demo`, `e2e-flow`, `normalize`) |
+| Unit & Integration Tests | Ran `npm test` across all server test files | PASS | **16 passed, 0 failed** (`proxy`, `responses`, `replay`, `replay-stubs`, `bundle`, `regression`, `demo`, `e2e-flow`, `normalize`, `cors`) |
 | Offline Regression CLI | Ran `npm run test:regressions` (`cli.js test --offline`) | PASS | **1 passed, 0 failed** (`[Sample] Refund Agent Strict JSON Contract`) |
 | Production Build | Ran `npm run build` | PASS | `web/dist`: `0.99 kB` HTML, `16.59 kB` CSS, `406.04 kB` JS (`109.98 kB` gzip) |
-| Dependency Security Audit | Ran `npm audit --audit-level=high` | WARN (1 High) | `zod <4.6.6` (`GHSA-mrhx-c7xc-m3w5`); `0` Critical; fix is breaking `zod@4.6.7` |
+| Dependency Security Audit | Upgraded `zod` to `4.6.7` and ran `npm audit` | PASS | `found 0 vulnerabilities` (fixed `GHSA-mrhx-c7xc-m3w5`) |
 | GitHub Actions CI | Checked `gh run list` across active branches | PASS / NOTE | `redesign` (`49546...`), PR #4 (`49519...`), PR #5 (`49520...`), PR #6 (`49521...`) all passed; `qa/final` has no workflow trigger in `.github/workflows/ci.yml` |
 | Core Proxy & Replay Flows | Recorded mock `/v1/chat/completions` & `/v1/responses` (normal, tool call, SSE stream, `429` error, `504` timeout), replayed with `timeout` tool stub override, exported/imported bundle, saved CI test | PASS | `qa-full-suite.cjs` + `qa-refresh-interactive.cjs`; `dangerousToolServerCalls === 0` (external webhook never called) |
 | SQLite & Export Secret Scan | Queried raw SQLite `runs` & `steps` tables + server logs + `.replaylab-bundle.json` export after sending `Authorization`, `x-api-key`, and `Cookie` headers | PASS | `sqliteSecretsLeaked === false`; zero tokens in raw SQLite, exports, or server logs |

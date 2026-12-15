@@ -24,7 +24,7 @@ Notice on naming: `github.com/ReplayLab` already exists on GitHub, so this proje
 Requires **Node.js `>= 22.5.0`** (uses built-in `node:sqlite`, so no Docker, Postgres, ClickHouse, or native C++ compiler is needed).
 
 ```bash
-git clone -b redesign https://github.com/alshadnjr/rewind-agent.git replaylab-ai
+git clone https://github.com/alshadnjr/rewind-agent.git replaylab-ai
 cd replaylab-ai
 npm install
 npm run dev
