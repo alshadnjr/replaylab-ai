@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowCounterClockwise,
   ArrowRight,
+  CaretDown,
+  CaretRight,
   Flask,
   Key,
   Play,
@@ -8,8 +11,15 @@ import {
   Wrench,
   X,
 } from '@phosphor-icons/react';
-import type { ChatMessage, ReplayComparison, RunDetail } from '@replaylab-ai/shared';
+import type {
+  ChatMessage,
+  ReplayComparison,
+  RunDetail,
+  ToolStubOverride,
+  ToolStubPreset,
+} from '@replaylab-ai/shared';
 import {
+  TOOL_STUB_PRESETS,
   normalizeApiKeyInput,
   normalizeBoundedNumber,
   normalizeModelName,
@@ -26,6 +36,61 @@ interface ReplayModalProps {
 }
 
 const COMMON_MODELS = ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1', 'o4-mini'];
+
+interface EditableToolStub {
+  toolName: string;
+  originalOutput: string;
+  output: string;
+  preset: ToolStubPreset;
+}
+
+function collectInitialStubs(detail: RunDetail): EditableToolStub[] {
+  const byName = new Map<string, EditableToolStub>();
+  const toolNameByCallId = new Map<string, string>();
+
+  for (const step of detail.steps) {
+    for (const tc of step.toolCalls) {
+      if (tc.id) toolNameByCallId.set(tc.id, tc.function.name);
+    }
+    if (step.kind === 'tool_stub' && step.toolResultContent !== null) {
+      const name = step.toolResultName || 'tool';
+      if (!byName.has(name)) {
+        byName.set(name, {
+          toolName: name,
+          originalOutput: step.toolResultContent,
+          output: step.toolResultContent,
+          preset: 'custom',
+        });
+      }
+    }
+    for (const msg of step.requestBody?.messages || []) {
+      if (msg.role === 'tool' && typeof msg.content === 'string') {
+        const mapped = msg.tool_call_id ? toolNameByCallId.get(msg.tool_call_id) : undefined;
+        const name = msg.name || mapped || 'tool';
+        if (!byName.has(name)) {
+          byName.set(name, {
+            toolName: name,
+            originalOutput: msg.content,
+            output: msg.content,
+            preset: 'custom',
+          });
+        }
+      }
+    }
+    for (const tc of step.toolCalls) {
+      if (tc.function.name && !byName.has(tc.function.name)) {
+        byName.set(tc.function.name, {
+          toolName: tc.function.name,
+          originalOutput: '',
+          output: '',
+          preset: 'custom',
+        });
+      }
+    }
+  }
+
+  return Array.from(byName.values());
+}
 
 export function ReplayModal({
   detail,
@@ -56,13 +121,21 @@ export function ReplayModal({
   const [error, setError] = useState<string | null>(null);
   const [comparison, setComparison] = useState<ReplayComparison | null>(null);
   const [diffMode, setDiffMode] = useState<'split' | 'unified'>('split');
+  const [editableStubs, setEditableStubs] = useState<EditableToolStub[]>(() =>
+    collectInitialStubs(detail)
+  );
+  const [showStubEditor, setShowStubEditor] = useState<boolean>(
+    () => detail.steps[fromStepIndex]?.kind === 'tool_stub'
+  );
 
-  const recordedTools = detail.steps
-    .filter((s) => s.kind === 'tool_stub' || s.toolCalls.length > 0)
-    .flatMap((s) => {
-      if (s.kind === 'tool_stub') return [s.toolResultName || 'tool'];
-      return s.toolCalls.map((t) => t.function.name);
-    });
+  const recordedTools = editableStubs.map((s) => s.toolName);
+  const modifiedOverrides: ToolStubOverride[] = editableStubs
+    .filter((s) => s.output !== s.originalOutput)
+    .map((s) => ({
+      toolName: s.toolName,
+      output: s.output,
+      preset: s.preset,
+    }));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -74,6 +147,12 @@ export function ReplayModal({
 
   const handleMessageEdit = (idx: number, content: string) => {
     setMessages((prev) => prev.map((m, i) => (i === idx ? { ...m, content } : m)));
+  };
+
+  const handleStubOutputChange = (toolName: string, output: string, preset: ToolStubPreset) => {
+    setEditableStubs((prev) =>
+      prev.map((s) => (s.toolName === toolName ? { ...s, output, preset } : s))
+    );
   };
 
   const handleRunReplay = async () => {
@@ -91,6 +170,7 @@ export function ReplayModal({
           temperature: normalizedTemperature,
           editedMessages: messages,
           simulateDemoFix: detail.run.source === 'demo' && !cleanedKey && simulateDemoFix,
+          ...(modifiedOverrides.length > 0 ? { toolStubOverrides: modifiedOverrides } : {}),
         },
         cleanedKey
       );
@@ -269,6 +349,179 @@ export function ReplayModal({
                 ))}
               </div>
             </div>
+
+            {editableStubs.length > 0 && (
+              <div
+                style={{
+                  borderColor: 'var(--rl-border)',
+                  backgroundColor: 'var(--rl-surface)',
+                }}
+                className="rounded-[3px] border"
+              >
+                <button
+                  type="button"
+                  onClick={() => setShowStubEditor((prev) => !prev)}
+                  aria-expanded={showStubEditor}
+                  aria-controls="replay-tool-stubs-panel"
+                  className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {showStubEditor ? (
+                      <CaretDown size={13} aria-hidden="true" />
+                    ) : (
+                      <CaretRight size={13} aria-hidden="true" />
+                    )}
+                    <span>Edit Tool Stub Outputs ({editableStubs.length})</span>
+                  </span>
+                  {modifiedOverrides.length > 0 ? (
+                    <span
+                      style={{
+                        borderColor: 'var(--rl-warn)',
+                        backgroundColor: 'var(--rl-warn-soft)',
+                        color: 'var(--rl-warn)',
+                      }}
+                      className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] font-medium"
+                    >
+                      {modifiedOverrides.length} modified
+                    </span>
+                  ) : (
+                    <span style={{ color: 'var(--rl-muted)' }} className="text-[11px]">
+                      Data only
+                    </span>
+                  )}
+                </button>
+
+                {showStubEditor && (
+                  <div
+                    id="replay-tool-stubs-panel"
+                    style={{ borderColor: 'var(--rl-border)' }}
+                    className="space-y-3 border-t p-3"
+                  >
+                    <p style={{ color: 'var(--rl-muted)' }} className="text-[11px]">
+                      Override any recorded tool output as plain data (real tools never execute).
+                    </p>
+                    {editableStubs.map((stub, idx) => {
+                      const isModified = stub.output !== stub.originalOutput;
+                      return (
+                        <div
+                          key={stub.toolName}
+                          style={{
+                            borderColor: isModified ? 'var(--rl-warn)' : 'var(--rl-border)',
+                            backgroundColor: 'var(--rl-bg)',
+                          }}
+                          className="space-y-2 rounded-[3px] border p-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <label
+                                htmlFor={`stub-override-${idx}`}
+                                style={{ color: 'var(--rl-ink)' }}
+                                className="font-mono text-xs font-semibold"
+                              >
+                                {stub.toolName}
+                              </label>
+                              {isModified && (
+                                <span
+                                  style={{
+                                    borderColor: 'var(--rl-warn)',
+                                    backgroundColor: 'var(--rl-warn-soft)',
+                                    color: 'var(--rl-warn)',
+                                  }}
+                                  className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px]"
+                                >
+                                  Modified
+                                </span>
+                              )}
+                            </div>
+
+                            {isModified && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleStubOutputChange(
+                                    stub.toolName,
+                                    stub.originalOutput,
+                                    'custom'
+                                  )
+                                }
+                                style={{
+                                  borderColor: 'var(--rl-border-strong)',
+                                  backgroundColor: 'var(--rl-surface)',
+                                  color: 'var(--rl-ink)',
+                                }}
+                                className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-[2px] border px-2.5 text-[11px]"
+                              >
+                                <ArrowCounterClockwise size={12} aria-hidden="true" />
+                                <span>Reset</span>
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Stub presets for ${stub.toolName}`}>
+                            {(['timeout', 'rate_limit', 'malformed_payload'] as const).map(
+                              (presetKey) => {
+                                const presetMeta = TOOL_STUB_PRESETS[presetKey];
+                                const active =
+                                  isModified &&
+                                  stub.preset === presetKey &&
+                                  stub.output === presetMeta.output;
+                                return (
+                                  <button
+                                    key={presetKey}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() =>
+                                      handleStubOutputChange(
+                                        stub.toolName,
+                                        presetMeta.output,
+                                        presetKey
+                                      )
+                                    }
+                                    style={
+                                      active
+                                        ? {
+                                            borderColor: 'var(--rl-accent)',
+                                            backgroundColor: 'var(--rl-accent-soft)',
+                                            color: 'var(--rl-accent)',
+                                          }
+                                        : {
+                                            borderColor: 'var(--rl-border)',
+                                            backgroundColor: 'var(--rl-surface)',
+                                            color: 'var(--rl-muted)',
+                                          }
+                                    }
+                                    className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] border px-2.5 text-[11px] font-medium hover:text-[var(--rl-ink)]"
+                                  >
+                                    {presetMeta.label}
+                                  </button>
+                                );
+                              }
+                            )}
+                          </div>
+
+                          <textarea
+                            id={`stub-override-${idx}`}
+                            name={`stubOverride-${stub.toolName}`}
+                            aria-label={`Tool stub output for ${stub.toolName}`}
+                            rows={3}
+                            value={stub.output}
+                            onChange={(e) =>
+                              handleStubOutputChange(stub.toolName, e.target.value, 'custom')
+                            }
+                            style={{
+                              borderColor: 'var(--rl-border)',
+                              backgroundColor: 'var(--rl-elevated)',
+                              color: 'var(--rl-ink)',
+                            }}
+                            className="w-full rounded-[2px] border p-2 font-mono text-xs"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div
               style={{
@@ -482,6 +735,64 @@ export function ReplayModal({
                   </div>
                 </div>
 
+                {comparison.modifiedToolStubs && comparison.modifiedToolStubs.length > 0 && (
+                  <div
+                    style={{
+                      borderColor: 'var(--rl-warn)',
+                      backgroundColor: 'var(--rl-bg)',
+                    }}
+                    className="space-y-2 rounded-[3px] border p-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
+                        Tool Stub Overrides Applied
+                      </span>
+                      <span
+                        style={{
+                          borderColor: 'var(--rl-warn)',
+                          backgroundColor: 'var(--rl-warn-soft)',
+                          color: 'var(--rl-warn)',
+                        }}
+                        className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] font-medium"
+                      >
+                        {comparison.modifiedToolStubs.length} Modified
+                      </span>
+                    </div>
+                    {comparison.modifiedToolStubs.map((mod) => (
+                      <div
+                        key={mod.toolName}
+                        style={{ borderColor: 'var(--rl-border)' }}
+                        className="space-y-1 border-t pt-2 font-mono text-[11px]"
+                      >
+                        <div className="flex items-center gap-2">
+                          <strong style={{ color: 'var(--rl-ink)' }}>{mod.toolName}</strong>
+                          <span style={{ color: 'var(--rl-warn)' }}>
+                            ({mod.preset || 'custom'})
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            backgroundColor: 'var(--rl-err-soft)',
+                            color: 'var(--rl-err)',
+                          }}
+                          className="max-h-20 overflow-auto whitespace-pre-wrap break-words rounded-[2px] px-2 py-1"
+                        >
+                          - {mod.originalOutput || '(empty recorded stub)'}
+                        </div>
+                        <div
+                          style={{
+                            backgroundColor: 'var(--rl-ok-soft)',
+                            color: 'var(--rl-ok)',
+                          }}
+                          className="max-h-20 overflow-auto whitespace-pre-wrap break-words rounded-[2px] px-2 py-1"
+                        >
+                          + {mod.overriddenOutput}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {diffMode === 'split' ? (
                   <div className="grid flex-1 gap-3 sm:grid-cols-2">
                     <div
@@ -572,6 +883,9 @@ export function ReplayModal({
                     className="font-mono text-[11px] tabular-nums"
                   >
                     Tool stubs injected: {comparison.injectedToolStubs.length}
+                    {comparison.modifiedToolStubs && comparison.modifiedToolStubs.length > 0
+                      ? ` (${comparison.modifiedToolStubs.length} modified)`
+                      : ''}
                   </span>
                   <button
                     type="button"

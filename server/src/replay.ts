@@ -3,10 +3,12 @@ import type {
   AgentStep,
   ChatCompletionRequest,
   ChatMessage,
+  ModifiedToolStubSummary,
   RecordedToolStub,
   ReplayComparison,
   ReplayPayload,
   ToolCall,
+  ToolStubOverride,
 } from '@replaylab-ai/shared';
 import { computeLineDiff } from '@replaylab-ai/shared';
 import type { ReplaylabConfig } from './config.js';
@@ -95,11 +97,124 @@ function formatOutputForDiff(step: AgentStep | undefined): string {
   return step.assistantText || '';
 }
 
+const VALID_TOOL_PRESETS = new Set(['custom', 'timeout', 'rate_limit', 'malformed_payload']);
+const MAX_TOOL_STUB_OUTPUT_CHARS = 200_000;
+
+function validateToolStubOverrides(raw: ToolStubOverride[] | undefined): ToolStubOverride[] {
+  if (!raw || raw.length === 0) return [];
+  if (!Array.isArray(raw) || raw.length > 32) {
+    const err: ReplayError = new Error('toolStubOverrides must contain at most 32 entries');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const normalized: ToolStubOverride[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') {
+      const err: ReplayError = new Error('Invalid tool stub override entry');
+      err.statusCode = 400;
+      throw err;
+    }
+    const toolName = typeof item.toolName === 'string' ? item.toolName.trim() : '';
+    if (!toolName || toolName.length > 160) {
+      const err: ReplayError = new Error('Tool stub override requires a valid toolName (1-160 chars)');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (typeof item.output !== 'string' || item.output.length > MAX_TOOL_STUB_OUTPUT_CHARS) {
+      const err: ReplayError = new Error(
+        `Tool stub override output for "${toolName}" must be a string <= ${MAX_TOOL_STUB_OUTPUT_CHARS} characters`
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+    if (item.preset !== undefined && !VALID_TOOL_PRESETS.has(item.preset)) {
+      const err: ReplayError = new Error(`Unsupported tool stub preset "${String(item.preset)}"`);
+      err.statusCode = 400;
+      throw err;
+    }
+    normalized.push({ toolName, output: item.output, preset: item.preset });
+  }
+  return normalized;
+}
+
+function applyToolStubOverrides(
+  recordedStubs: RecordedToolStub[],
+  overrides: ToolStubOverride[]
+): {
+  effectiveStubs: RecordedToolStub[];
+  modifiedSummaries: ModifiedToolStubSummary[];
+  overrideByToolName: Map<string, ToolStubOverride>;
+} {
+  const overrideByToolName = new Map<string, ToolStubOverride>();
+  for (const ov of overrides) {
+    overrideByToolName.set(ov.toolName, ov);
+  }
+
+  const modifiedSummaries: ModifiedToolStubSummary[] = [];
+  const seenOverrideNames = new Set<string>();
+
+  const effectiveStubs = recordedStubs.map((stub) => {
+    const ov = overrideByToolName.get(stub.toolName);
+    if (!ov) return stub;
+    if (!seenOverrideNames.has(stub.toolName) && ov.output !== stub.output) {
+      seenOverrideNames.add(stub.toolName);
+      modifiedSummaries.push({
+        toolName: stub.toolName,
+        originalOutput: stub.output,
+        overriddenOutput: ov.output,
+        preset: ov.preset,
+      });
+    } else {
+      seenOverrideNames.add(stub.toolName);
+    }
+    return { ...stub, output: ov.output };
+  });
+
+  for (const ov of overrides) {
+    if (!seenOverrideNames.has(ov.toolName)) {
+      effectiveStubs.push({ toolName: ov.toolName, output: ov.output });
+      modifiedSummaries.push({
+        toolName: ov.toolName,
+        originalOutput: '',
+        overriddenOutput: ov.output,
+        preset: ov.preset,
+      });
+    }
+  }
+
+  return { effectiveStubs, modifiedSummaries, overrideByToolName };
+}
+
+function applyOverridesToConversation(
+  messages: ChatMessage[],
+  overrideByToolName: Map<string, ToolStubOverride>
+): ChatMessage[] {
+  if (overrideByToolName.size === 0) return messages.map((m) => ({ ...m }));
+
+  const toolNameByCallId = new Map<string, string>();
+  for (const m of messages) {
+    for (const tc of m.tool_calls || []) {
+      if (tc.id) toolNameByCallId.set(tc.id, tc.function.name);
+    }
+  }
+
+  return messages.map((m) => {
+    if (m.role !== 'tool') return { ...m };
+    const resolvedName =
+      m.name || (m.tool_call_id ? toolNameByCallId.get(m.tool_call_id) : undefined);
+    const ov = resolvedName ? overrideByToolName.get(resolvedName) : undefined;
+    if (!ov) return { ...m };
+    return { ...m, content: ov.output };
+  });
+}
+
 function runSimulatedDemoStep(
   sourceRunId: string,
   messages: ChatMessage[],
   model: string,
-  recordedStubs: RecordedToolStub[]
+  recordedStubs: RecordedToolStub[],
+  modifiedToolStubs: ModifiedToolStubSummary[] = []
 ): {
   assistantText: string;
   toolCalls: ToolCall[];
@@ -107,6 +222,27 @@ function runSimulatedDemoStep(
   completionTokens: number;
   statusCode: number;
 } {
+  if (modifiedToolStubs.length > 0) {
+    const first = modifiedToolStubs[0];
+    return {
+      assistantText: JSON.stringify(
+        {
+          status: 'handled_tool_override',
+          model,
+          tool: first.toolName,
+          preset: first.preset || 'custom',
+          note: 'Simulated demo replay handled modified tool stub output without running live tools.',
+          observedStubPreview: first.overriddenOutput.slice(0, 140),
+        },
+        null,
+        2
+      ),
+      toolCalls: [],
+      promptTokens: 310,
+      completionTokens: 44,
+      statusCode: 200,
+    };
+  }
   const systemAndUser = messages
     .map((m) => m.content || '')
     .join('\n')
@@ -230,7 +366,12 @@ export async function executeReplay(
     throw err;
   }
 
+  const validatedOverrides = validateToolStubOverrides(payload.toolStubOverrides);
   const recordedStubs = collectRecordedToolStubs(sourceSteps);
+  const { effectiveStubs, modifiedSummaries, overrideByToolName } = applyToolStubOverrides(
+    recordedStubs,
+    validatedOverrides
+  );
   const replayedRunId = `run_${crypto.randomBytes(6).toString('hex')}`;
   const replayedRun = store.createRun({
     id: replayedRunId,
@@ -239,12 +380,21 @@ export async function executeReplay(
     model: targetModel,
     parentRunId: sourceRun.id,
     forkedFromStepIndex: anchorIdx,
-    tags: isSimulatedDemo ? ['replay', 'demo-simulation'] : ['replay'],
+    tags: [
+      'replay',
+      ...(isSimulatedDemo ? ['demo-simulation'] : []),
+      ...(modifiedSummaries.length > 0 ? ['stub-override'] : []),
+    ],
   });
 
-  // Preserve steps before the fork point so the new run has full timeline context
+  // Preserve steps before the fork point so the forked run has full timeline context;
+  // sourceRun remains completely untouched in SQLite.
   let stepCounter = 0;
   for (const prev of sourceSteps.slice(0, anchorStep.stepIndex)) {
+    const prevOverride =
+      prev.kind === 'tool_stub' && prev.toolResultName
+        ? overrideByToolName.get(prev.toolResultName)
+        : undefined;
     store.appendStep({
       runId: replayedRun.id,
       stepIndex: stepCounter,
@@ -261,7 +411,7 @@ export async function executeReplay(
       assistantText: prev.assistantText,
       toolCalls: prev.toolCalls,
       toolResultName: prev.toolResultName,
-      toolResultContent: prev.toolResultContent,
+      toolResultContent: prevOverride ? prevOverride.output : prev.toolResultContent,
       errorMessage: prev.errorMessage,
       streamed: prev.streamed,
     });
@@ -269,12 +419,18 @@ export async function executeReplay(
   }
 
   const injectedToolStubs: RecordedToolStub[] = [];
-  let conversation: ChatMessage[] = [...baseMessages];
+  let conversation: ChatMessage[] = applyOverridesToConversation(baseMessages, overrideByToolName);
   let primaryReplayedStep: AgentStep | undefined;
 
   if (isSimulatedDemo) {
     const t0 = Date.now();
-    const sim = runSimulatedDemoStep(sourceRun.id, conversation, targetModel, recordedStubs);
+    const sim = runSimulatedDemoStep(
+      sourceRun.id,
+      conversation,
+      targetModel,
+      effectiveStubs,
+      modifiedSummaries
+    );
     const reqBody: ChatCompletionRequest = {
       ...anchorStep.requestBody,
       model: targetModel,
@@ -405,7 +561,7 @@ export async function executeReplay(
       ];
 
       for (const tc of toolCalls) {
-        const stub = matchRecordedToolOutput(tc, recordedStubs);
+        const stub = matchRecordedToolOutput(tc, effectiveStubs);
         injectedToolStubs.push(stub);
         store.appendStep({
           runId: replayedRun.id,
@@ -445,7 +601,17 @@ export async function executeReplay(
 
   const originalOutputText = formatOutputForDiff(finalSourceStep);
   const replayedOutputText = formatOutputForDiff(finalReplayedStep);
-  const diffLines = computeLineDiff(originalOutputText, replayedOutputText);
+  const stubDiffLines = modifiedSummaries.flatMap((m) => [
+    {
+      type: 'removed' as const,
+      text: `[tool_stub] ${m.toolName}: ${m.originalOutput || '(none)'}`,
+    },
+    {
+      type: 'added' as const,
+      text: `[tool_stub modified${m.preset ? ` (${m.preset})` : ''}] ${m.toolName}: ${m.overriddenOutput}`,
+    },
+  ]);
+  const diffLines = [...stubDiffLines, ...computeLineDiff(originalOutputText, replayedOutputText)];
 
   return {
     originalRun: sourceRun,
@@ -458,5 +624,6 @@ export async function executeReplay(
     tokenDelta: finalReplayedRun.totalTokens - sourceRun.totalTokens,
     latencyDeltaMs: finalReplayedRun.totalLatencyMs - sourceRun.totalLatencyMs,
     injectedToolStubs,
+    modifiedToolStubs: modifiedSummaries,
   };
 }
