@@ -1,5 +1,9 @@
 export type RunStatus = 'running' | 'completed' | 'failed';
-export type RunSource = 'proxy' | 'replay' | 'demo';
+export type RunSource = 'proxy' | 'replay' | 'demo' | 'imported';
+
+export const REPLAYLAB_BUNDLE_FORMAT = 'replaylab-bundle' as const;
+export const REPLAYLAB_BUNDLE_VERSION = 1 as const;
+export const MAX_REPLAYLAB_BUNDLE_BYTES = 2 * 1024 * 1024;
 
 export type StepKind =
   | 'llm'
@@ -166,4 +170,13 @@ export interface ReplayComparison {
   tokenDelta: number;
   latencyDeltaMs: number;
   injectedToolStubs: RecordedToolStub[];
+}
+
+export interface ReplaylabBundle {
+  format: typeof REPLAYLAB_BUNDLE_FORMAT;
+  version: typeof REPLAYLAB_BUNDLE_VERSION;
+  exportedAt: string;
+  sourceApp: 'replaylab-ai';
+  run: AgentRun;
+  steps: AgentStep[];
 }
