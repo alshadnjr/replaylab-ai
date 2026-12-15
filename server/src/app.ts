@@ -54,8 +54,12 @@ export function createApp(config: ReplaylabConfig, customStore?: ReplaylabStore)
   }
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const errObj = err as { status?: number; statusCode?: number } | null;
+    const rawStatus = errObj?.status ?? errObj?.statusCode;
+    const status =
+      typeof rawStatus === 'number' && rawStatus >= 400 && rawStatus < 600 ? rawStatus : 500;
     const message = err instanceof Error ? err.message : 'Internal server error';
-    res.status(500).json({ error: message });
+    res.status(status).json({ error: message });
   });
 
   return { app, store };

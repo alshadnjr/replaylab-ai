@@ -2,6 +2,7 @@ import type { Request, Response, Router } from 'express';
 import express from 'express';
 import { z } from 'zod';
 import {
+  MAX_REPLAYLAB_BUNDLE_BYTES,
   normalizeApiKeyInput,
   normalizeModelName,
   normalizeSearchQuery,
@@ -11,6 +12,12 @@ import {
 } from '@replaylab-ai/shared';
 import type { ReplaylabConfig } from './config.js';
 import type { ReplaylabStore } from './db.js';
+import {
+  BundleValidationError,
+  buildExportBundle,
+  importUntrustedBundle,
+  sanitizeBundleFilename,
+} from './bundle.js';
 import { executeReplay, type ReplayError } from './replay.js';
 import {
   createTestSpecFromRun,
@@ -98,6 +105,45 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
       q: typeof req.query.q === 'string' ? normalizeSearchQuery(req.query.q) : undefined,
     });
     res.json({ runs });
+  });
+
+  router.post('/runs/import', (req: Request, res: Response) => {
+    const contentLengthHeader = req.header('content-length');
+    if (contentLengthHeader) {
+      const declaredBytes = Number(contentLengthHeader);
+      if (Number.isFinite(declaredBytes) && declaredBytes > MAX_REPLAYLAB_BUNDLE_BYTES) {
+        res.status(413).json({
+          error: `Bundle exceeds maximum allowed size (${MAX_REPLAYLAB_BUNDLE_BYTES} bytes)`,
+        });
+        return;
+      }
+    }
+
+    try {
+      const imported = importUntrustedBundle(store, req.body);
+      res.status(201).json(imported);
+    } catch (err) {
+      if (err instanceof BundleValidationError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Invalid bundle payload',
+      });
+    }
+  });
+
+  router.get('/runs/:id/export', (req: Request, res: Response) => {
+    const detail = store.getRunDetail(String(req.params.id));
+    if (!detail) {
+      res.status(404).json({ error: 'Run not found' });
+      return;
+    }
+    const bundle = buildExportBundle(detail);
+    const filename = sanitizeBundleFilename(detail.run.id);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.json(bundle);
   });
 
   router.get('/runs/:id', (req: Request, res: Response) => {

@@ -86,6 +86,7 @@ Replaylab Proxy (Express, bound to 127.0.0.1)
 3. **Dense Run Timeline & Keyboard Navigation**: Filter runs by status or source, inspect raw redacted headers and tool stubs, switch between Off-White and Charcoal themes (`t`), step through turns (`j` / `k`), search (`/`), and open Replay (`r`).
 4. **Safe Step-K Time-Travel Replay & Diff**: Fork any run at Step `k`, modify messages, model, temperature, or override recorded tool stub outputs (with built-in timeout, rate-limit, and malformed-payload presets) without executing live tools, and verify fixes side-by-side while preserving the original run unchanged.
 5. **1-Click Save as CI Test**: Export portable JSON assertions (`status_ok`, `json_valid`, `contains_text`, `not_contains_text`, `tool_called`, `max_latency_ms`, `max_tokens`) and run offline baselines or live checks in CI.
+6. **Sanitized Trace Bundle Export & Import (`.replaylab-bundle.json`)**: Export any run via `GET /api/runs/:id/export` or `npx replaylab-ai export <runId>` (double-redacted at export time, written strictly inside `./data`), and import shared bundles with `POST /api/runs/import`, `npx replaylab-ai import <bundlePath>`, or the Web UI Import button.
 
 ---
 
@@ -144,7 +145,7 @@ npm run build
 - [x] Support OpenAI Responses API (`/v1/responses`) passthrough
 - [ ] Support Anthropic Messages API (`/v1/messages`) passthrough
 - [x] Editable custom tool stub overrides directly inside the Replay modal
-- [ ] Sanitized trace bundle export/import (`.replaylab-bundle.json`) for issue attachments
+- [x] Sanitized trace bundle export/import (`.replaylab-bundle.json`) for issue attachments
 - [ ] JSON schema preset builder inside the CI Test modal
 
 ---

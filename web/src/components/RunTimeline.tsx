@@ -2,6 +2,7 @@ import React from 'react';
 import {
   ArrowCounterClockwise,
   ClockCounterClockwise,
+  DownloadSimple,
   Flask,
   GitBranch,
   Trash,
@@ -16,6 +17,7 @@ interface RunTimelineProps {
   selectedStepIndex: number;
   onSelectStep: (stepIndex: number) => void;
   onSelectParentRun: (runId: string) => void;
+  onExportRun: (runId: string) => void;
   onDeleteRun: (runId: string) => void;
   onOpenReplay: (stepIndex: number) => void;
   onOpenSaveTest: (stepIndex: number) => void;
@@ -38,6 +40,7 @@ export function RunTimeline({
   selectedStepIndex,
   onSelectStep,
   onSelectParentRun,
+  onExportRun,
   onDeleteRun,
   onOpenReplay,
   onOpenSaveTest,
@@ -167,6 +170,21 @@ export function RunTimeline({
             >
               <ArrowCounterClockwise size={13} aria-hidden="true" />
               <span>Replay from Step {selectedStepIndex + 1}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onExportRun(run.id)}
+              aria-label="Export run bundle"
+              style={{
+                backgroundColor: 'var(--rl-surface)',
+                borderColor: 'var(--rl-border-strong)',
+                color: 'var(--rl-ink)',
+              }}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-2 text-xs font-medium hover:bg-[var(--rl-hover)]"
+            >
+              <DownloadSimple size={13} aria-hidden="true" />
+              <span>Export</span>
             </button>
 
             <button

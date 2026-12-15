@@ -64,6 +64,20 @@ export function RunSourceBadge({ source }: { source: RunSource }) {
       </span>
     );
   }
+  if (source === 'imported') {
+    return (
+      <span
+        style={{
+          color: 'var(--rl-ink)',
+          backgroundColor: 'var(--rl-elevated)',
+          borderColor: 'var(--rl-border-strong)',
+        }}
+        className="inline-flex items-center whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 text-[11px] font-medium"
+      >
+        Imported
+      </span>
+    );
+  }
   return (
     <span
       style={{
