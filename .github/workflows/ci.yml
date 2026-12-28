@@ -2,11 +2,19 @@ name: Replaylab AI CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        node-version: ['22.x', '24.x']
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -14,7 +22,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: ${{ matrix.node-version }}
           cache: npm
 
       - name: Install dependencies
@@ -32,5 +40,17 @@ jobs:
       - name: Build production bundles
         run: npm run build
 
-      - name: Run saved agent regression suite (offline baseline checks)
+      - name: Re-check saved answers
         run: npm run test:regressions
+
+      - name: Test the example agent against its recording
+        run: npm run test:example
+
+      - name: Build the npm package and start it
+        run: |
+          npm run build:package
+          npm pack ./package --pack-destination "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          npm init -y > /dev/null
+          npm install ./replaylab-ai-*.tgz
+          npx replaylab-ai --help

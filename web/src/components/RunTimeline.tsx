@@ -120,12 +120,18 @@ export function RunTimeline({
               <RunSourceBadge source={run.source} />
             </div>
 
-            <div className="tabular-nums mt-1.5 flex flex-wrap items-center gap-3 font-mono text-[11px] text-[var(--rl-muted)]">
+            <div className="tabular-nums mt-1.5 flex flex-wrap items-center gap-3 font-mono text-xs text-[var(--rl-muted)]">
               <span>{run.id}</span>
               <span>model: {run.model}</span>
               <span>{run.totalTokens} tokens</span>
               <span>{run.totalLatencyMs}ms total</span>
-              {run.estimatedCostUsd > 0 && <span>~${run.estimatedCostUsd.toFixed(5)} est.</span>}
+              {run.totalTokens > 0 && (
+                <span>
+                  {run.estimatedCostUsd > 0
+                    ? `~$${run.estimatedCostUsd.toFixed(5)} est.`
+                    : 'cost unknown'}
+                </span>
+              )}
               {run.parentRunId && (
                 <button
                   type="button"
@@ -210,9 +216,11 @@ export function RunTimeline({
               borderColor: 'var(--rl-warn)',
               color: 'var(--rl-warn)',
             }}
-            className="mt-2.5 rounded-[2px] border px-3 py-1.5 font-mono text-[11px]"
+            className="mt-2.5 rounded-[2px] border px-3 py-1.5 font-mono text-xs"
           >
-            SAMPLE DEMO TRACE: Pre-loaded failure trace for local inspection (no API key required).
+            {run.status === 'failed'
+              ? 'SAMPLE: a made-up failed run, so you can try Replay without an API key.'
+              : 'SAMPLE: a made-up healthy run, to compare with the failed ones.'}
           </div>
         )}
 
@@ -243,7 +251,7 @@ export function RunTimeline({
           <h2 className="tabular-nums text-xs font-medium text-[var(--rl-muted)]">
             Execution Timeline ({steps.length} step{steps.length === 1 ? '' : 's'})
           </h2>
-          <span className="flex items-center gap-2.5 font-mono text-[11px] text-[var(--rl-muted)]">
+          <span className="flex items-center gap-2.5 font-mono text-xs text-[var(--rl-muted)]">
             <span>j / k step</span>
             <span>r replay</span>
           </span>
@@ -272,7 +280,7 @@ export function RunTimeline({
                         borderColor: 'var(--rl-border)',
                         color: 'var(--rl-ink)',
                       }}
-                      className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border font-mono text-[11px] font-semibold"
+                      className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border font-mono text-xs font-semibold"
                     >
                       {step.stepIndex + 1}
                     </span>
@@ -282,7 +290,7 @@ export function RunTimeline({
                     </span>
                   </div>
 
-                  <div className="tabular-nums flex shrink-0 items-center gap-3 font-mono text-[11px] text-[var(--rl-muted)]">
+                  <div className="tabular-nums flex shrink-0 items-center gap-3 font-mono text-xs text-[var(--rl-muted)]">
                     <span className="hidden sm:inline">{step.totalTokens} tok</span>
                     <div className="hidden w-16 items-center md:flex" aria-hidden="true">
                       <div

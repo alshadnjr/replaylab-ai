@@ -122,6 +122,23 @@ export interface RecordedToolStub {
   output: string;
 }
 
+/** One recorded model call, replayed to the real agent by `replaylab-ai test --agent`. */
+export interface RecordedTurn {
+  model: string;
+  toolNames: string[];
+  /** How many messages are the same as in the turn before, so long chats are not repeated. */
+  reuse: number;
+  messages: ChatMessage[];
+  response: {
+    statusCode: number;
+    assistantText: string | null;
+    toolCalls: ToolCall[];
+    promptTokens: number;
+    completionTokens: number;
+    errorMessage: string | null;
+  };
+}
+
 export interface RegressionTestSpec {
   id: string;
   slug: string;
@@ -132,6 +149,11 @@ export interface RegressionTestSpec {
   model: string;
   requestMessages: ChatMessage[];
   tools?: Array<Record<string, unknown>>;
+  /** Which endpoint the agent used. Older specs leave it out and use chat completions. */
+  api?: 'chat' | 'responses';
+  /** Recorded settings such as temperature, seed, and response_format. */
+  requestParams?: Record<string, unknown>;
+  recordedTurns?: RecordedTurn[];
   recordedToolStubs: RecordedToolStub[];
   assertions: AssertionRule[];
   baselineOutput?: {
@@ -223,6 +245,8 @@ export interface ReplayComparison {
   latencyDeltaMs: number;
   injectedToolStubs: RecordedToolStub[];
   modifiedToolStubs?: ModifiedToolStubSummary[];
+  /** Set when a sample was replayed without a model, so the UI never presents it as real. */
+  simulation?: { fixApplied: boolean; note: string };
 }
 
 export interface ReplaylabBundle {

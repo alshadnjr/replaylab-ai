@@ -27,6 +27,7 @@ import {
   runRegressionSpec,
 } from './regression.js';
 import { seedDemoData } from './demo.js';
+import { scopeServerKey } from './upstream.js';
 
 const ToolStubOverrideSchema = z
   .object({
@@ -80,7 +81,17 @@ const SaveTestBodySchema = z.object({
         description: z.string().optional(),
       })
     )
-    .min(1),
+    .min(1)
+    // An empty text matches every answer, so the check would always pass.
+    .refine(
+      (rules) =>
+        rules.every(
+          (r) =>
+            !['contains_text', 'not_contains_text', 'tool_called'].includes(r.type) ||
+            String(r.value ?? '').trim() !== ''
+        ),
+      'A text or tool check needs a value'
+    ),
   exportToDisk: z.boolean().default(true),
 });
 
@@ -95,8 +106,28 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
       upstreamConfigured: Boolean(config.upstreamApiKey),
       upstreamBaseUrl: config.upstreamBaseUrl,
       serverless: Boolean(config.serverless),
+      publicDemo: Boolean(config.publicDemo),
     });
   });
+
+  if (config.publicDemo) {
+    // Nothing on the shared demo server may take in someone's traces or API key.
+    router.use((req: Request, res: Response, next) => {
+      const sendsKey =
+        req.header('x-replaylab-upstream-key') ||
+        req.header('x-rewind-upstream-key') ||
+        req.header('x-replaylab-upstream-url') ||
+        req.header('x-rewind-upstream-url');
+      if (sendsKey || req.path === '/runs/import' || req.body?.mode === 'live') {
+        res.status(403).json({
+          error:
+            'Not available on the public demo. Run Replaylab on your own computer to use real traces and API keys.',
+        });
+        return;
+      }
+      next();
+    });
+  }
 
   router.get('/runs', (req: Request, res: Response) => {
     const runs = store.listRuns({
@@ -184,7 +215,7 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
     try {
       const comparison = await executeReplay(
         store,
-        config,
+        scopeServerKey(config, upstreamBaseUrl),
         String(req.params.id),
         parsed.data as ReplayPayload,
         {
@@ -238,7 +269,7 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
       });
 
       const saved = store.saveRegressionTest(spec);
-      const exportedPath = parsed.data.exportToDisk
+      const exportedPath = parsed.data.exportToDisk && !config.publicDemo
         ? exportTestSpecToDisk(config.testsDir, saved)
         : null;
 
@@ -281,11 +312,11 @@ export function createApiRouter(store: ReplaylabStore, config: ReplaylabConfig):
     for (const spec of specs) {
       const r = await runRegressionSpec(spec, {
         mode,
-        config,
+        config: scopeServerKey(config, upstreamBaseUrl),
         upstreamKey: upstreamKey || undefined,
         upstreamBaseUrl,
       });
-      store.updateRegressionTestResult(spec.slug, r.assertions);
+      if (r.problems.length === 0) store.updateRegressionTestResult(spec.slug, r.assertions);
       if (r.passed) passed += 1;
       else failed += 1;
       results.push(r);

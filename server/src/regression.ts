@@ -4,16 +4,23 @@ import path from 'node:path';
 import type {
   AssertionResult,
   AssertionRule,
-  ChatCompletionRequest,
   ChatMessage,
-  RecordedToolStub,
   RegressionTestSpec,
   ToolCall,
 } from '@replaylab-ai/shared';
 import { evaluateAssertions, redactPayload } from '@replaylab-ai/shared';
 import type { ReplaylabConfig } from './config.js';
 import type { ReplaylabStore } from './db.js';
+import { buildRecordedTurns, runAgentAgainstSpec } from './playback.js';
 import { collectRecordedToolStubs, matchRecordedToolOutput } from './replay.js';
+import {
+  buildUpstreamBody,
+  callUpstream,
+  detectUpstreamApi,
+  extractRequestParams,
+} from './upstream.js';
+
+const MAX_LIVE_TURNS = 4;
 
 export function slugify(text: string): string {
   const base = text
@@ -48,6 +55,17 @@ export function createTestSpecFromRun(
     detail.steps[Math.max(0, Math.min(input.stepIndex, detail.steps.length - 1))];
   const lastStep =
     [...detail.steps].reverse().find((s) => s.kind !== 'tool_stub') || anchorStep;
+  // A tool result has no request of its own, so use the model call it belongs to.
+  const llmAnchor =
+    anchorStep?.kind === 'tool_stub'
+      ? detail.steps.find((s) => s.stepIndex > anchorStep.stepIndex && s.kind !== 'tool_stub') ??
+        lastStep
+      : anchorStep;
+  const requestParams = extractRequestParams(llmAnchor?.requestBody);
+  // These point at conversations stored by the provider, which expire.
+  delete requestParams.previous_response_id;
+  delete requestParams.conversation;
+  const model = input.model.trim() || detail.run.model;
   const stubs = collectRecordedToolStubs(detail.steps);
   const slug = `${slugify(input.name)}-${crypto.randomBytes(2).toString('hex')}`;
 
@@ -58,9 +76,20 @@ export function createTestSpecFromRun(
     description: input.description.trim() || `Regression check captured from ${detail.run.name}`,
     sourceRunId: detail.run.id,
     sourceStepIndex: input.stepIndex,
-    model: input.model.trim() || detail.run.model,
+    model,
     requestMessages: input.messages,
-    tools: anchorStep?.requestBody?.tools,
+    tools: llmAnchor?.requestBody?.tools,
+    api: detectUpstreamApi(llmAnchor?.requestBody),
+    requestParams,
+    recordedTurns: llmAnchor
+      ? buildRecordedTurns({
+          run: detail.run,
+          steps: detail.steps,
+          anchor: llmAnchor,
+          messages: input.messages,
+          model,
+        })
+      : undefined,
     recordedToolStubs: stubs,
     assertions: input.assertions,
     baselineOutput: lastStep
@@ -88,38 +117,68 @@ export function exportTestSpecToDisk(
   return filePath;
 }
 
-export function loadTestSpecsFromDisk(
-  testsDir: string,
-  ...extraDirs: Array<string | undefined>
-): RegressionTestSpec[] {
-  const seenDirs = new Set<string>();
-  const dirs: string[] = [];
-  for (const dir of [testsDir, ...extraDirs]) {
-    if (dir && !seenDirs.has(dir)) {
-      seenDirs.add(dir);
-      dirs.push(dir);
-    }
-  }
-  const bySlug = new Map<string, RegressionTestSpec>();
+const ASSERTION_TYPES = new Set<string>([
+  'status_ok',
+  'json_valid',
+  'contains_text',
+  'not_contains_text',
+  'tool_called',
+  'max_latency_ms',
+  'max_tokens',
+]);
 
-  for (const dir of dirs) {
-    if (!fs.existsSync(dir)) continue;
+function findSpecProblem(value: unknown): string | null {
+  if (!value || typeof value !== 'object') return 'is not a JSON object';
+  const spec = value as Partial<RegressionTestSpec>;
+  if (typeof spec.slug !== 'string' || !spec.slug) return 'has no "slug"';
+  if (typeof spec.name !== 'string' || !spec.name) return 'has no "name"';
+  if (typeof spec.model !== 'string' || !spec.model) return 'has no "model"';
+  if (!Array.isArray(spec.requestMessages)) return 'has no "requestMessages" list';
+  if (!Array.isArray(spec.recordedToolStubs)) return 'has no "recordedToolStubs" list';
+  if (!Array.isArray(spec.assertions) || spec.assertions.length === 0) return 'has no checks';
+  const unknown = spec.assertions.find((a) => !ASSERTION_TYPES.has(a?.type));
+  return unknown ? `has an unknown check type "${String(unknown?.type)}"` : null;
+}
+
+/** Reads every test file, and reports broken ones so CI can fail instead of skipping them. */
+export function readTestSpecs(dirs: Array<string | undefined>): {
+  specs: RegressionTestSpec[];
+  problems: string[];
+} {
+  const bySlug = new Map<string, RegressionTestSpec>();
+  const problems: string[] = [];
+
+  for (const dir of new Set(dirs)) {
+    if (!dir || !fs.existsSync(dir)) continue;
     const entries = fs
       .readdirSync(dir)
       .filter((f) => f.endsWith('.replaylab-test.json') || f.endsWith('.rewind-test.json'));
     for (const file of entries.sort()) {
+      const filePath = path.join(dir, file);
       try {
-        const raw = fs.readFileSync(path.join(dir, file), 'utf8');
-        const parsed = JSON.parse(raw) as RegressionTestSpec;
-        if (parsed.slug && !bySlug.has(parsed.slug)) {
-          bySlug.set(parsed.slug, parsed);
+        const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+        const problem = findSpecProblem(parsed);
+        if (problem) {
+          problems.push(`${filePath} ${problem}`);
+          continue;
         }
-      } catch {
-        // Skip malformed external file gracefully
+        const spec = parsed as RegressionTestSpec;
+        if (!bySlug.has(spec.slug)) bySlug.set(spec.slug, spec);
+      } catch (err) {
+        problems.push(
+          `${filePath} cannot be read: ${err instanceof Error ? err.message : String(err)}`
+        );
       }
     }
   }
-  return Array.from(bySlug.values());
+  return { specs: Array.from(bySlug.values()), problems };
+}
+
+export function loadTestSpecsFromDisk(
+  testsDir: string,
+  ...extraDirs: Array<string | undefined>
+): RegressionTestSpec[] {
+  return readTestSpecs([testsDir, ...extraDirs]).specs;
 }
 
 export function removeTestSpecFromDisk(
@@ -146,21 +205,69 @@ export function removeTestSpecFromDisk(
   }
 }
 
-export async function runRegressionSpec(
-  spec: RegressionTestSpec,
-  options: {
-    mode: 'offline' | 'live';
-    config: ReplaylabConfig;
-    upstreamKey?: string;
-    upstreamBaseUrl?: string;
-  }
-): Promise<{
+export interface RegressionRunOptions {
+  /** `offline` checks the saved answer, `live` calls the model, `agent` runs a real agent. */
+  mode: 'offline' | 'live' | 'agent';
+  config: ReplaylabConfig;
+  upstreamKey?: string;
+  upstreamBaseUrl?: string;
+  /** Only for `agent` mode. It comes from the command line, never from a test file. */
+  agent?: { command: string; live: boolean; timeoutMs?: number; allowPromptChanges?: boolean };
+}
+
+export interface RegressionRunResult {
   slug: string;
   name: string;
   passed: boolean;
   assertions: AssertionResult[];
   outputText: string | null;
-}> {
+  /** Differences in the agent's behaviour, and why it could not be checked. */
+  problems: string[];
+  commandOutput?: string;
+}
+
+function toResult(
+  spec: RegressionTestSpec,
+  assertions: AssertionResult[],
+  outputText: string | null,
+  problems: string[] = []
+): RegressionRunResult {
+  return {
+    slug: spec.slug,
+    name: spec.name,
+    passed: problems.length === 0 && assertions.every((a) => a.passed),
+    assertions,
+    outputText,
+    problems,
+  };
+}
+
+async function runAgentSpec(
+  spec: RegressionTestSpec,
+  options: RegressionRunOptions & { agent: NonNullable<RegressionRunOptions['agent']> }
+): Promise<RegressionRunResult> {
+  const { upstreamBaseUrl, config, agent } = options;
+  const { problems, reply, commandOutput } = await runAgentAgainstSpec(spec, {
+    ...agent,
+    config: upstreamBaseUrl ? { ...config, upstreamBaseUrl } : config,
+  });
+  // Playback answers instantly, so a speed limit would always pass and prove nothing.
+  const rules = agent.live
+    ? spec.assertions
+    : spec.assertions.filter((a) => a.type !== 'max_latency_ms');
+  const assertions = reply ? evaluateAssertions(rules, reply) : [];
+  return { ...toResult(spec, assertions, reply?.assistantText ?? null, problems), commandOutput };
+}
+
+export async function runRegressionSpec(
+  spec: RegressionTestSpec,
+  options: RegressionRunOptions
+): Promise<RegressionRunResult> {
+  if (options.agent) return runAgentSpec(spec, { ...options, agent: options.agent });
+
+  // Tools called before the saved step are part of the conversation being tested.
+  const savedToolCalls = spec.requestMessages.flatMap((m) => m.tool_calls ?? []);
+
   if (options.mode === 'offline') {
     const baseline = spec.baselineOutput ?? {
       assistantText: null,
@@ -170,133 +277,63 @@ export async function runRegressionSpec(
       totalTokens: 0,
       errorMessage: 'No baseline output recorded on this test spec',
     };
-    const assertions = evaluateAssertions(spec.assertions, baseline);
-    return {
-      slug: spec.slug,
-      name: spec.name,
-      passed: assertions.every((a) => a.passed),
-      assertions,
-      outputText: baseline.assistantText,
-    };
+    const target = { ...baseline, toolCalls: [...savedToolCalls, ...baseline.toolCalls] };
+    return toResult(spec, evaluateAssertions(spec.assertions, target), baseline.assistantText);
   }
 
-  const baseUrl = (
-    options.upstreamBaseUrl ||
-    options.config.upstreamBaseUrl ||
-    'https://api.openai.com/v1'
-  ).replace(/\/+$/, '');
   const apiKey = options.upstreamKey?.trim() || options.config.upstreamApiKey;
   if (!apiKey && !options.upstreamBaseUrl) {
-    return {
-      slug: spec.slug,
-      name: spec.name,
-      passed: false,
-      assertions: [
-        {
-          ruleId: 'live_auth',
-          type: 'status_ok',
-          passed: false,
-          message: 'OPENAI_API_KEY is required for --live regression mode.',
-        },
-      ],
-      outputText: null,
-    };
+    return toResult(spec, [], null, ['OPENAI_API_KEY is required for --live tests.']);
   }
 
+  const api = spec.api ?? 'chat';
   let conversation: ChatMessage[] = [...spec.requestMessages];
   let totalLatencyMs = 0;
   let totalTokens = 0;
-  let lastStatusCode = 502;
-  let lastText: string | null = null;
-  let lastTools: ToolCall[] = [];
-  let lastError: string | null = null;
-  const collectedTools: ToolCall[] = [];
+  const collectedTools: ToolCall[] = [...savedToolCalls];
 
-  for (let turn = 0; turn < 4; turn += 1) {
-    const reqBody: ChatCompletionRequest = {
-      model: spec.model,
-      messages: conversation,
-      stream: false,
-    };
-    if (spec.tools && spec.tools.length > 0) {
-      reqBody.tools = spec.tools;
+  for (let turn = 0; ; turn += 1) {
+    const result = await callUpstream({
+      baseUrl: options.upstreamBaseUrl || options.config.upstreamBaseUrl,
+      api,
+      apiKey,
+      body: buildUpstreamBody({
+        api,
+        model: spec.model,
+        messages: conversation,
+        tools: spec.tools,
+        params: spec.requestParams,
+      }),
+    });
+    totalLatencyMs += result.latencyMs;
+    totalTokens += result.totalTokens;
+    collectedTools.push(...result.toolCalls);
+
+    const wantsMoreTools = result.toolCalls.length > 0 && !result.errorMessage;
+    if (!wantsMoreTools || turn === MAX_LIVE_TURNS - 1) {
+      const assertions = evaluateAssertions(spec.assertions, {
+        statusCode: result.statusCode,
+        assistantText: result.assistantText,
+        toolCalls: collectedTools,
+        latencyMs: totalLatencyMs,
+        totalTokens,
+        errorMessage: result.errorMessage,
+      });
+      return toResult(spec, assertions, result.assistantText);
     }
 
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-
-    const startedAt = Date.now();
-    try {
-      const res = await fetch(`${baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(reqBody),
-      });
-      totalLatencyMs += Date.now() - startedAt;
-      lastStatusCode = res.status;
-
-      const raw = await res.text();
-      let parsed: Record<string, unknown> | null = null;
-      try {
-        parsed = JSON.parse(raw) as Record<string, unknown>;
-      } catch {
-        lastError = 'Non-JSON response from upstream';
-      }
-
-      if (!res.ok) {
-        const errObj = parsed?.error as Record<string, unknown> | undefined;
-        lastError = errObj?.message ? String(errObj.message) : `Upstream HTTP ${res.status}`;
-        break;
-      }
-
-      if (parsed) {
-        const choices = Array.isArray(parsed.choices)
-          ? (parsed.choices as Array<Record<string, unknown>>)
-          : [];
-        const msg = (choices[0]?.message || {}) as Record<string, unknown>;
-        lastText = typeof msg.content === 'string' ? msg.content : null;
-        lastTools = Array.isArray(msg.tool_calls) ? (msg.tool_calls as ToolCall[]) : [];
-        collectedTools.push(...lastTools);
-        const usage = (parsed.usage || {}) as Record<string, unknown>;
-        totalTokens += Number(usage.total_tokens || 0);
-      }
-
-      if (lastTools.length === 0) break;
-
-      // Safe tool stubbing during regression test run
-      conversation = [
-        ...conversation,
-        { role: 'assistant', content: lastText, tool_calls: lastTools },
-      ];
-      for (const tc of lastTools) {
-        const stub: RecordedToolStub = matchRecordedToolOutput(tc, spec.recordedToolStubs);
-        conversation.push({
+    // Recorded outputs stand in for the tools, so a test never runs a real one.
+    conversation = [
+      ...conversation,
+      { role: 'assistant', content: result.assistantText, tool_calls: result.toolCalls },
+      ...result.toolCalls.map(
+        (tc): ChatMessage => ({
           role: 'tool',
           tool_call_id: tc.id,
           name: tc.function.name,
-          content: stub.output,
-        });
-      }
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err);
-      break;
-    }
+          content: matchRecordedToolOutput(tc, spec.recordedToolStubs).output,
+        })
+      ),
+    ];
   }
-
-  const assertions = evaluateAssertions(spec.assertions, {
-    statusCode: lastStatusCode,
-    assistantText: lastText,
-    toolCalls: collectedTools,
-    latencyMs: totalLatencyMs,
-    totalTokens,
-    errorMessage: lastError,
-  });
-
-  return {
-    slug: spec.slug,
-    name: spec.name,
-    passed: assertions.every((a) => a.passed),
-    assertions,
-    outputText: lastText,
-  };
 }

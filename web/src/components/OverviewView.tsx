@@ -8,9 +8,17 @@ import {
   Flask,
   Terminal,
 } from '@phosphor-icons/react';
+import { REPOSITORY_URL } from '../links';
+
+const INSTALL = `git clone ${REPOSITORY_URL}.git
+cd replaylab-ai
+npm install
+npm run build
+npm start`;
 
 interface OverviewViewProps {
   proxyBaseUrl: string;
+  publicDemo: boolean;
   testCount: number;
   hasDemoRuns: boolean;
   demoLoading: boolean;
@@ -37,7 +45,7 @@ const COMPARISON_ROWS = [
     capture: 'HTTP proxy (baseURL swap)',
     storage: 'Local SQLite + JSON specs',
     replaySafety: 'Step-k replay with recorded tool stubs',
-    ciWorkflow: '1-click export to offline/live CLI test',
+    ciWorkflow: 'Runs your real agent against recorded replies',
     footprint: 'Single Node CLI (no Docker required)',
   },
   {
@@ -76,6 +84,7 @@ const COMPARISON_ROWS = [
 
 export function OverviewView({
   proxyBaseUrl,
+  publicDemo,
   testCount,
   hasDemoRuns,
   demoLoading,
@@ -87,7 +96,10 @@ export function OverviewView({
 }: OverviewViewProps) {
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
-  const liveSnippet = SNIPPET.replace('http://127.0.0.1:4100/v1', proxyBaseUrl);
+  // Visitors of the public demo first need the app itself.
+  const liveSnippet = publicDemo
+    ? INSTALL
+    : SNIPPET.replace('http://127.0.0.1:4100/v1', proxyBaseUrl);
 
   const handleCopySnippet = async () => {
     try {
@@ -118,10 +130,10 @@ export function OverviewView({
               style={{ color: 'var(--rl-muted)' }}
               className="max-w-2xl text-sm leading-relaxed sm:text-base"
             >
-              Capture multi-step OpenAI-compatible agent traces in local SQLite via a single{' '}
-              <code className="font-mono text-[13px]">baseURL</code> swap. Fork any failing step,
-              swap prompts or models using recorded tool results instead of executing live tools,
-              and export a deterministic CI spec.
+              Change one line, the <code className="font-mono text-[0.95em]">baseURL</code>, and
+              Replaylab records every step your AI agent takes on your own computer. Find the step
+              that went wrong, try a fix without running real tools, and save it as a test that
+              runs your real agent in CI.
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -191,13 +203,15 @@ export function OverviewView({
                     className="shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="truncate">1. Point your OpenAI client at the local proxy</span>
+                  <span className="truncate">{publicDemo
+                      ? 'Run it on your computer (Node.js 22.5 or newer)'
+                      : 'Point your OpenAI client at the local proxy'}</span>
                 </span>
                 <button
                   type="button"
                   onClick={handleCopySnippet}
                   style={{ color: 'var(--rl-muted)' }}
-                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-[2px] px-2.5 font-mono text-[11px] hover:underline"
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-[2px] px-2.5 font-mono text-xs hover:underline"
                 >
                   {copiedSnippet ? (
                     <Check size={12} style={{ color: 'var(--rl-ok)' }} aria-hidden="true" />
@@ -253,7 +267,7 @@ export function OverviewView({
                       style={{ color: 'var(--rl-muted)' }}
                       className="mt-1 text-xs leading-relaxed"
                     >
-                      Every <code className="font-mono text-[11px]">/v1/chat/completions</code>{' '}
+                      Every <code className="font-mono text-xs">/v1/chat/completions</code>{' '}
                       turn, SSE stream, latency metric, and tool stub writes to SQLite with secrets
                       redacted beforehand.
                     </p>
@@ -278,8 +292,8 @@ export function OverviewView({
                     >
                       Walk step-by-step through system messages, model tool calls, redacted headers,
                       and token breakdowns with keyboard navigation (
-                      <code className="font-mono text-[11px]">j</code> /{' '}
-                      <code className="font-mono text-[11px]">k</code>).
+                      <code className="font-mono text-xs">j</code> /{' '}
+                      <code className="font-mono text-xs">k</code>).
                     </p>
                   </div>
                 </div>
@@ -322,11 +336,13 @@ export function OverviewView({
                       style={{ color: 'var(--rl-muted)' }}
                       className="mt-1 text-xs leading-relaxed"
                     >
-                      Save assertions (<code className="font-mono text-[11px]">json_valid</code>,{' '}
-                      <code className="font-mono text-[11px]">contains_text</code>,{' '}
-                      <code className="font-mono text-[11px]">max_tokens</code>) directly to{' '}
-                      <code className="font-mono text-[11px]">.replaylab/tests/</code> and execute{' '}
-                      <code className="font-mono text-[11px]">npx replaylab-ai test</code> in CI.
+                      Save assertions (<code className="font-mono text-xs">json_valid</code>,{' '}
+                      <code className="font-mono text-xs">contains_text</code>,{' '}
+                      <code className="font-mono text-xs">max_tokens</code>) to{' '}
+                      <code className="font-mono text-xs">.replaylab/tests/</code>. In CI,{' '}
+                      <code className="font-mono text-xs">test --agent</code> starts your real
+                      agent, plays back the recorded model replies, and fails if it behaves
+                      differently.
                     </p>
                   </div>
                 </div>
@@ -341,8 +357,8 @@ export function OverviewView({
               How Replaylab Compares
             </h2>
             <p style={{ color: 'var(--rl-muted)' }} className="mt-1 text-xs">
-              Factual comparison derived from project documentation. Choose the tool that matches
-              your runtime stack and infrastructure budget.
+              Based on each project's public documentation when this page was written. Projects
+              change, so check their own sites before you decide.
             </p>
           </div>
 
@@ -351,6 +367,9 @@ export function OverviewView({
               borderColor: 'var(--rl-border)',
               backgroundColor: 'var(--rl-elevated)',
             }}
+            tabIndex={0}
+            role="region"
+            aria-label="Comparison table"
             className="w-full max-w-full overflow-x-auto rounded-[3px] border"
           >
             <table className="w-full min-w-[720px] border-collapse text-left text-xs">
@@ -363,12 +382,12 @@ export function OverviewView({
                   }}
                   className="border-b text-xs"
                 >
-                  <th className="px-3.5 py-2.5 font-semibold">Tool</th>
-                  <th className="px-3.5 py-2.5 font-semibold">Capture Model</th>
-                  <th className="px-3.5 py-2.5 font-semibold">Persistence</th>
-                  <th className="px-3.5 py-2.5 font-semibold">Replay Isolation</th>
-                  <th className="px-3.5 py-2.5 font-semibold">CI / Evals</th>
-                  <th className="px-3.5 py-2.5 font-semibold">Runtime Footprint</th>
+                  <th scope="col" className="px-3.5 py-2.5 font-semibold">Tool</th>
+                  <th scope="col" className="px-3.5 py-2.5 font-semibold">Capture Model</th>
+                  <th scope="col" className="px-3.5 py-2.5 font-semibold">Persistence</th>
+                  <th scope="col" className="px-3.5 py-2.5 font-semibold">Replay Isolation</th>
+                  <th scope="col" className="px-3.5 py-2.5 font-semibold">CI / Evals</th>
+                  <th scope="col" className="px-3.5 py-2.5 font-semibold">Runtime Footprint</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--rl-border)]">
@@ -383,7 +402,7 @@ export function OverviewView({
                   >
                     <td
                       style={{ color: idx === 0 ? 'var(--rl-accent)' : 'var(--rl-ink)' }}
-                      className="whitespace-nowrap px-3.5 py-2.5 font-mono text-[11px] font-semibold"
+                      className="whitespace-nowrap px-3.5 py-2.5 font-mono text-xs font-semibold"
                     >
                       {row.tool}
                     </td>
@@ -414,8 +433,8 @@ export function OverviewView({
           className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs"
         >
           <div>
-            Replaylab AI (<code className="font-mono text-[11px]">replaylab-ai</code>) binds locally
-            to <code className="font-mono text-[11px]">127.0.0.1</code> by default and includes
+            Replaylab AI (<code className="font-mono text-xs">replaylab-ai</code>) binds locally
+            to <code className="font-mono text-xs">127.0.0.1</code> by default and includes
             labelled offline sample runs for evaluation.
           </div>
           <div className="flex flex-wrap items-center gap-2">

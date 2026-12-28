@@ -1,43 +1,34 @@
-# Replaylab AI (`replaylab-ai`)
+# Replaylab AI
 
-[![Replaylab AI CI](https://github.com/alshadnjr/replaylab-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/alshadnjr/replaylab-ai/actions/workflows/ci.yml)
+[![CI](https://github.com/alshadnjr/replaylab-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/alshadnjr/replaylab-ai/actions/workflows/ci.yml)
 
-![Replaylab AI Demo](docs/demo.gif)
+**Turn a failed AI agent run into a CI test.**
 
-**Turn a failed agent run into a CI test.**
+[**Try the live demo**](https://replaylab-ai.vercel.app) (sample data only, no sign-up, no API key)
 
-Replaylab sits between your AI agent and OpenAI-compatible endpoints on `127.0.0.1` via a one-line `baseURL` swap. It records every LLM turn, SSE chunk, tool call, latency metric, token breakdown, and stream error in local SQLite, lets you fork from any step to test fixes using **recorded tool outputs** (never executing live tools during replay), and exports failing trajectories into deterministic CLI and CI regression specs.
+Replaylab sits between your agent and any OpenAI-compatible API. You change one line, the `baseURL`, and it:
 
+1. **Records** every model call and tool result on your own computer.
+2. **Replays** any step with a different prompt or model, without running real tools.
+3. **Tests** your real agent in CI by playing back the recorded model replies. No API key, no cost, same result every time.
 
+![Replaylab showing the steps of a failed agent run](docs/screenshot-timeline.png)
 
-![Replaylab Overview (Off-White Light Theme)](docs/screenshot-overview-light.png)
+## Quickstart
 
-![Replaylab Agent Timeline (Charcoal Theme)](docs/screenshot-timeline.png)
-
-<details>
-<summary>Time-travel replay and side-by-side diff screenshot</summary>
-
-![Replaylab Replay Diff](docs/screenshot-replay-diff.png)
-
-</details>
-
----
-
-## 60-Second Quickstart
-
-Requires **Node.js `>= 22.5.0`** (uses built-in `node:sqlite`, so no Docker, Postgres, ClickHouse, or native C++ compiler is needed).
+You need **Node.js 22.5 or newer**. There is no Docker and no external database.
 
 ```bash
-git clone https://github.com/alshadnjr/replaylab-ai.git replaylab-ai
+git clone https://github.com/alshadnjr/replaylab-ai.git
 cd replaylab-ai
 npm install
-npm run dev
+npm run build
+npm start
 ```
 
-Open **`http://127.0.0.1:4101`** (dev UI) or run production mode (`npm run build && npm start` on `http://127.0.0.1:4100`).
+Open **http://127.0.0.1:4100**. It starts with four labelled sample runs, so you can try replay before connecting anything.
 
-- **No API key required to explore:** Replaylab boots with labelled **Sample** failure traces (4 realistic agent failure/guardrail runs) and 1 baseline regression spec, including optional offline simulated replay so you can inspect timelines, side-by-side diffs, and CI export immediately.
-- **Connect any OpenAI-compatible agent:** Point `baseURL` to `http://127.0.0.1:4100/v1`:
+Then point your agent at it:
 
 ```ts
 import OpenAI from 'openai';
@@ -45,56 +36,87 @@ import OpenAI from 'openai';
 const client = new OpenAI({
   baseURL: 'http://127.0.0.1:4100/v1',
   apiKey: process.env.OPENAI_API_KEY,
-  defaultHeaders: {
-    'x-replaylab-run-name': 'refund-triage-agent',
-  },
+  defaultHeaders: { 'x-replaylab-run-name': 'refund-agent' }, // optional
 });
 ```
 
 ```python
-import os
-from openai import OpenAI
-
 client = OpenAI(
     base_url="http://127.0.0.1:4100/v1",
     api_key=os.environ["OPENAI_API_KEY"],
-    default_headers={"x-replaylab-run-name": "refund-triage-agent"},
 )
 ```
 
----
+Both `/v1/chat/completions` and `/v1/responses` work, with or without streaming. New runs appear in the app by themselves.
 
-## How It Works
+> Replaylab is not on npm yet, so the commands below use `npm run replaylab --` from this folder.
 
-```text
-Agent (OpenAI SDK / Python / curl)
-   |  POST /v1/chat/completions | POST /v1/responses (baseURL -> 127.0.0.1:4100/v1)
-   v
-Replaylab Proxy (Express, bound to 127.0.0.1)
-   |-- Correlates multi-turn runs via x-replaylab-run-id (or legacy x-rewind-run-id) + message prefixes
-   |-- Tees SSE streams chunk-by-chunk while preserving errors and partial output on stream abort
-   |-- Redacts Authorization, x-api-key, Cookie, Bearer, sk-, AIza, ghp_ secrets before SQLite writes
-   |-- Persists runs and steps in local SQLite (WAL mode)
-           |
-           |--> Step-K Replay Engine (injects recorded tool stubs; never invokes real external tools)
-           |      `-- Forked Run + LCS Side-by-Side Diff + Token and Latency Deltas
-           |
-           `--> Turn into CI Test -> .replaylab/tests/*.replaylab-test.json
-                  `-- CLI (npx replaylab-ai test --offline | --live) & GitHub Actions CI
+## Test your real agent in CI
+
+Open a run, click **Turn into CI Test**, and choose what the answer must satisfy. Replaylab saves a JSON file in `.replaylab/tests/`. Then start your agent through Replaylab:
+
+```bash
+npm run replaylab -- test --agent "node my-agent.js"
 ```
 
-### Core Capabilities
+Replaylab starts your agent with `OPENAI_BASE_URL` pointing at the recording. The test **fails** when your agent:
 
-1. **Zero-SDK OpenAI Proxy (`POST /v1/chat/completions`, `POST /v1/responses`, `GET /v1/models`)**: Captures JSON and SSE `stream: true` turns, multi-turn `tool_calls`, `function_call` / `function_call_output` loops, HTTP errors, upstream timeouts, and mid-stream drops.
-2. **Pre-Storage Secret Redaction & Loopback Binding**: Binds to `127.0.0.1` by default and masks API keys, cookies, and authorization headers before saving SQLite records or exported test specs.
-3. **Dense Run Timeline & Keyboard Navigation**: Filter runs by status or source, inspect raw redacted headers and tool stubs, switch between Off-White and Charcoal themes (`t`), step through turns (`j` / `k`), search (`/`), and open Replay (`r`).
-4. **Safe Step-K Time-Travel Replay & Diff**: Fork any run at Step `k`, modify messages, model, temperature, or override recorded tool stub outputs (with built-in timeout, rate-limit, and malformed-payload presets) without executing live tools, and verify fixes side-by-side while preserving the original run unchanged.
-5. **1-Click Save as CI Test**: Export portable JSON assertions (`status_ok`, `json_valid`, `contains_text`, `not_contains_text`, `tool_called`, `max_latency_ms`, `max_tokens`) and run offline baselines or live checks in CI.
-6. **Sanitized Trace Bundle Export & Import (`.replaylab-bundle.json`)**: Export any run via `GET /api/runs/:id/export` or `npx replaylab-ai export <runId>` (double-redacted at export time, written strictly inside `./data`), and import shared bundles with `POST /api/runs/import`, `npx replaylab-ai import <bundlePath>`, or the Web UI Import button.
+- sends a different prompt, model, or tool list
+- passes a different tool result back to the model
+- crashes, hangs, stops early, or makes extra model calls
 
----
+Try it on the [example agent](examples/refund-agent/agent.mjs) in this repository:
 
-## Backwards Compatibility (Existing Local Rewind Data)
+```bash
+npm run test:example
+```
+
+Change a word in its system prompt, run it again, and the test fails and shows you which words changed.
+
+| Command | What it checks | Needs an API key |
+| :--- | :--- | :--- |
+| `test --agent "<command>"` | Your real agent, with recorded model replies | No |
+| `test --agent "<command>" --live` | Your real agent, with the real model | Yes |
+| `test --live` | The saved prompt, with the real model | Yes |
+| `test --offline` | Only the saved answer. It cannot notice changes in your agent | No |
+
+Useful options: `--filter <name>`, `--dir <folder>`, `--timeout <seconds>`, and `--allow-prompt-changes` when you changed a prompt on purpose. A broken test file, a misspelled option, or no tests at all makes the command fail, so CI never passes by accident.
+
+**Your agent's own tools do run during `--agent` tests.** To use recorded results instead, send tool calls to `$REPLAYLAB_TOOLS_URL/<tool name>` when that variable is set, as the example agent does. Your agent also gets `REPLAYLAB_TEST_INPUT`, the first user message of the recording.
+
+## Security and privacy
+
+- Recordings stay in `./data/replaylab.db` on your computer. Replaylab sends no telemetry.
+- API keys, tokens, card numbers, and fields named like passwords are masked before saving. **This cannot catch everything.** Names, emails, and unusual secrets stay in the recording, so read a test file before you commit it.
+- The server listens on `127.0.0.1` only. It rejects requests that other websites try to send, and it never sends its own API key to a model server that a request chose.
+- To share it with a team, set `REPLAYLAB_ACCESS_TOKEN`. Replaylab refuses to listen on a network address without one. Everybody uses the same token and sees every run: there are no separate accounts. Put HTTPS in front of it.
+- The public demo has the proxy turned off and refuses API keys.
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
+
+## Good to know
+
+- **Costs are estimates.** They use standard prices and ignore caching and batch discounts. Models without a known price show "cost unknown".
+- **Replay follows up to 4 model turns** and uses recorded tool results. A tool that was never recorded gets a clearly marked placeholder.
+- **Runs are grouped automatically** by conversation. If your agent rewrites its history between calls, send the same `x-replaylab-run-id` header with each call.
+- Share a run with **Export**, which saves a masked `.replaylab-bundle.json` file that others can import.
+- Keyboard: `/` search, `j` and `k` move between steps, `r` replay, `t` theme.
+
+## Honest Comparison With Existing Tools
+
+Replaylab's architecture and workflow choices were informed by studying public documentation and repositories for **ReplayOS**, **agentrr**, **Langfuse**, **promptfoo**, and **Helicone** (see [the research notes](docs/history/RESEARCH.md)). Projects change, so check their own sites before you decide.
+
+| Tool | Capture Approach | Persistence | Replay Isolation | CI / Evals Workflow | Runtime Footprint |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Replaylab AI** (MIT) | OpenAI `baseURL` HTTP proxy | Local SQLite (`node:sqlite`) + JSON specs | Step-k replay injecting recorded tool stubs | Runs your real agent against recorded model replies | Single Node CLI (no Docker) |
+| **ReplayOS** (Apache-2.0) | Python SDK wrappers (`track()` / `capture_langgraph`) | SQLite via Python FastAPI collector (`127.0.0.1:8742`) | LCS step diff and model comparisons | Manual Python script checks | Python collector + Next.js UI |
+| **agentrr** (Open Source) | Python decorator / CLI wrapper | Local JSON trace files | Deterministic cache & counterfactual intervention | Python pytest / script checks | Python library and CLI |
+| **Langfuse** (MIT + EE) | SDK callbacks & OpenTelemetry spans | ClickHouse + PostgreSQL + Redis + S3/MinIO | Single-generation prompt playground | Dataset experiment runners | Multi-container Docker stack or cloud |
+| **promptfoo** (MIT) | Declarative CLI eval runs | Local SQLite via Drizzle ORM | Matrix runs across prompts and models | Author YAML evaluation matrices | Node CLI + Express/React UI |
+
+Replaylab is for debugging and testing on one machine or in a small team. It does not replace production monitoring.
+
+## Backwards Compatibility (Rewind)
 
 Upgrading from the earlier `Rewind` version preserves existing local state automatically:
 
@@ -102,65 +124,14 @@ Upgrading from the earlier `Rewind` version preserves existing local state autom
 - **Regression Specs:** Loads both `.replaylab/tests/*.replaylab-test.json` and legacy `.rewind/tests/*.rewind-test.json`.
 - **Headers & Environment Variables:** Accepts `x-rewind-run-id`, `x-rewind-run-name`, `x-rewind-step-index`, `x-rewind-upstream-key`, `x-rewind-upstream-url` alongside `x-replaylab-*`, plus `REWIND_*` environment variables and `rewind-theme` in browser `localStorage`.
 
----
-
-## Honest Comparison With Existing Tools
-
-Replaylab's architecture and workflow choices were informed by studying public documentation and repositories for **ReplayOS**, **agentrr**, **Langfuse**, **promptfoo**, and **Helicone** (see [RESEARCH.md](RESEARCH.md)).
-
-| Tool | Capture Approach | Persistence | Replay Isolation | CI / Evals Workflow | Runtime Footprint |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Replaylab AI** (MIT) | OpenAI `baseURL` HTTP proxy | Local SQLite (`node:sqlite`) + JSON specs | Step-k replay injecting recorded tool stubs | 1-click export to offline/live CLI test | Single Node CLI (no Docker) |
-| **ReplayOS** (Apache-2.0) | Python SDK wrappers (`track()` / `capture_langgraph`) | SQLite via Python FastAPI collector (`127.0.0.1:8742`) | LCS step diff and model comparisons | Manual Python script checks | Python collector + Next.js UI |
-| **agentrr** (Open Source) | Python decorator / CLI wrapper | Local JSON trace files | Deterministic cache & counterfactual intervention | Python pytest / script checks | Python library and CLI |
-| **Langfuse** (MIT + EE) | SDK callbacks & OpenTelemetry spans | ClickHouse + PostgreSQL + Redis + S3/MinIO | Single-generation prompt playground | Dataset experiment runners | Multi-container Docker stack or cloud |
-| **promptfoo** (MIT) | Declarative CLI eval runs | Local SQLite via Drizzle ORM | Matrix runs across prompts and models | Author YAML evaluation matrices | Node CLI + Express/React UI |
-
-**What Replaylab intentionally avoids:** Replaylab focuses strictly on local agent trace debugging and converting real failing trajectories into CI tests, rather than multi-tenant production data warehousing or distributed OpenTelemetry cluster ingestion.
-
----
-
-## Privacy & Terms
-
-Replaylab includes built-in draft **Privacy** and **Terms** views inside the Web UI header describing exact local storage (`./data/replaylab.db`, `.replaylab/tests/`), pre-write credential redaction, and outbound requests to `OPENAI_BASE_URL` when running live proxy turns, non-simulated replays, or `--live` tests. Sample failure runs and `--offline` checks transmit no data externally.
-
----
-
-## Running Tests, Linting & Regressions
-
-```bash
-# Run offline baseline & contract tests (.replaylab/tests/*.replaylab-test.json)
-npm run test:regressions
-
-# Run live against an OpenAI-compatible endpoint
-OPENAI_API_KEY=sk-... npm run replaylab -- test --live
-
-# Full suite
-npm run lint
-npm run typecheck
-npm test
-npm run build
-```
-
----
-
 ## Roadmap
 
-- [x] Support OpenAI Responses API (`/v1/responses`) passthrough
-- [ ] Support Anthropic Messages API (`/v1/messages`) passthrough
-- [x] Editable custom tool stub overrides directly inside the Replay modal
-- [x] Sanitized trace bundle export/import (`.replaylab-bundle.json`) for issue attachments
-- [ ] JSON schema preset builder inside the CI Test modal
+- [ ] Publish to npm
+- [ ] Support the Anthropic Messages API (`/v1/messages`)
+- [ ] JSON schema checks in CI tests
 
----
+## Contributing
 
-## Documentation & Contributing
-
-- [RESEARCH.md](RESEARCH.md): Findings across ReplayOS, agentrr, Langfuse, promptfoo, and Helicone
-- [DESIGN.md](DESIGN.md): Editorial off-white / charcoal theme tokens, typography, and component constraints
-- [DECISIONS.md](DECISIONS.md): Architecture, security, and redesign decisions log
-- [PLAN.md](PLAN.md): Milestone checklist
-- [CONTRIBUTING.md](CONTRIBUTING.md): Local setup and contributor workflow
-- [REPORT.md](REPORT.md): Verification results, skill audit, and push summary for `redesign`
+See [CONTRIBUTING.md](CONTRIBUTING.md). Design rules are in [DESIGN.md](DESIGN.md), and older planning notes are in [docs/history](docs/history).
 
 MIT License. See [LICENSE](LICENSE).

@@ -100,7 +100,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                 backgroundColor: 'var(--rl-surface)',
                 color: 'var(--rl-muted)',
               }}
-              className="rounded-[2px] border px-1.5 py-0.5 text-[10px]"
+              className="rounded-[2px] border px-1.5 py-0.5 text-xs"
             >
               SSE Streamed
             </span>
@@ -222,7 +222,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   >
                     <div
                       style={{ color: 'var(--rl-muted)' }}
-                      className="mb-1 flex items-center justify-between font-mono text-[11px] font-medium capitalize"
+                      className="mb-1 flex items-center justify-between font-mono text-xs font-medium capitalize"
                     >
                       <span>
                         {msg.role}
@@ -247,7 +247,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                               borderColor: 'var(--rl-border)',
                               backgroundColor: 'var(--rl-surface)',
                             }}
-                            className="rounded-[2px] border p-2 font-mono text-[11px]"
+                            className="rounded-[2px] border p-2 font-mono text-xs"
                           >
                             <span style={{ color: 'var(--rl-accent)' }} className="font-semibold">
                               {tc.function.name}
@@ -331,7 +331,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                     </div>
                     <pre
                       style={{ color: 'var(--rl-ink)' }}
-                      className="mt-1 whitespace-pre-wrap break-all font-mono text-[11px]"
+                      className="mt-1 whitespace-pre-wrap break-all font-mono text-xs"
                     >
                       {tc.function.arguments}
                     </pre>
@@ -402,7 +402,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
               </div>
               <pre
                 style={{ color: 'var(--rl-ink)' }}
-                className="max-h-96 overflow-auto font-mono text-[11px]"
+                className="max-h-96 overflow-auto font-mono text-xs"
               >
                 {JSON.stringify(
                   { headers: step.requestHeaders, body: step.requestBody },
@@ -426,7 +426,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
               </div>
               <pre
                 style={{ color: 'var(--rl-ink)' }}
-                className="max-h-96 overflow-auto font-mono text-[11px]"
+                className="max-h-96 overflow-auto font-mono text-xs"
               >
                 {JSON.stringify(step.responseBody, null, 2)}
               </pre>

@@ -37,7 +37,8 @@ export interface InsertRunInput {
 export interface InsertStepInput {
   id?: string;
   runId: string;
-  stepIndex: number;
+  /** Leave out to append after the last recorded step. */
+  stepIndex?: number;
   kind: StepKind;
   model: string;
   statusCode: number;
@@ -60,6 +61,79 @@ export interface RunFilter {
   status?: string;
   source?: string;
   q?: string;
+}
+
+const MAX_LISTED_RUNS = 200;
+
+// Parents first, because of the foreign keys.
+const TABLES = ['runs', 'steps', 'regression_tests'] as const;
+
+type StoreRow = Record<string, string | number | null>;
+
+/** Every stored row, so that a store can be rebuilt somewhere else. */
+export type StoreSnapshot = Record<(typeof TABLES)[number], StoreRow[]>;
+
+function sameMessage(a: ChatMessage | undefined, b: ChatMessage): boolean {
+  return (
+    a?.role === b.role &&
+    JSON.stringify(a.content ?? null) === JSON.stringify(b.content ?? null) &&
+    (a.tool_calls ?? []).map((t) => t.id).join() === (b.tool_calls ?? []).map((t) => t.id).join()
+  );
+}
+
+function startsWithMessages(messages: ChatMessage[], prefix: ChatMessage[]): boolean {
+  return (
+    messages.length >= prefix.length && prefix.every((m, idx) => sameMessage(messages[idx], m))
+  );
+}
+
+/** Does the conversation carry on from this step's answer, or from someone else's? */
+function compareAssistantTurn(
+  step: AgentStep,
+  added: ChatMessage[]
+): 'same' | 'different' | 'unclear' {
+  const recordedIds = new Set(step.toolCalls.map((t) => t.id).filter(Boolean));
+  const sentIds = added.flatMap((m) => [
+    ...(m.tool_calls ?? []).map((t) => t.id),
+    ...(m.tool_call_id ? [m.tool_call_id] : []),
+  ]);
+  if (recordedIds.size > 0 && sentIds.length > 0) {
+    return sentIds.some((id) => recordedIds.has(id)) ? 'same' : 'different';
+  }
+  const reply = added.find((m) => m.role === 'assistant');
+  const isSameText =
+    typeof reply?.content === 'string' &&
+    reply.content.trim() !== '' &&
+    reply.content.trim() === step.assistantText?.trim();
+  return isSameText ? 'same' : 'unclear';
+}
+
+function isFailedStep(step: AgentStep): boolean {
+  return step.kind === 'error' || step.statusCode >= 400 || Boolean(step.errorMessage);
+}
+
+/**
+ * A failure counts only if the agent never got past it. It got past it when a later
+ * successful turn sent the same conversation again, which is what a retry does. A replay is
+ * judged by its new turn alone, because the steps before the fork are copied history.
+ */
+function findUnrecoveredFailure(steps: AgentStep[], isReplay: boolean): AgentStep | undefined {
+  const turns = steps.filter((s) => s.kind !== 'tool_stub');
+  if (isReplay) {
+    const last = turns[turns.length - 1];
+    return last && isFailedStep(last) ? last : undefined;
+  }
+  return turns.findLast(
+    (step, idx) =>
+      isFailedStep(step) &&
+      !turns
+        .slice(idx + 1)
+        .some(
+          (later) =>
+            !isFailedStep(later) &&
+            startsWithMessages(later.requestBody?.messages ?? [], step.requestBody?.messages ?? [])
+        )
+  );
 }
 
 export class ReplaylabStore {
@@ -142,6 +216,32 @@ export class ReplaylabStore {
     this.db.close();
   }
 
+  snapshot(): StoreSnapshot {
+    const read = (table: string) => this.db.prepare(`SELECT * FROM ${table}`).all() as StoreRow[];
+    return Object.fromEntries(TABLES.map((table) => [table, read(table)])) as StoreSnapshot;
+  }
+
+  /** Fills an empty store from a snapshot. Column names come from the schema, not the snapshot. */
+  restore(snapshot: StoreSnapshot): void {
+    this.db.exec('BEGIN');
+    try {
+      for (const table of TABLES) {
+        const columns = this.db
+          .prepare(`PRAGMA table_info(${table})`)
+          .all()
+          .map((column) => String(column.name));
+        const insert = this.db.prepare(
+          `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
+        );
+        for (const row of snapshot[table]) insert.run(...columns.map((name) => row[name] ?? null));
+      }
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
   createRun(input: InsertRunInput): AgentRun {
     const id = input.id || `run_${crypto.randomBytes(6).toString('hex')}`;
     const now = new Date().toISOString();
@@ -175,6 +275,7 @@ export class ReplaylabStore {
   appendStep(input: InsertStepInput): AgentStep {
     const id = input.id || `stp_${crypto.randomBytes(6).toString('hex')}`;
     const now = new Date().toISOString();
+    const stepIndex = this.resolveStepIndex(input.runId, input.stepIndex);
 
     const safeHeaders = redactHeaders(input.requestHeaders);
     const safeRequestBody = redactPayload(input.requestBody);
@@ -199,7 +300,7 @@ export class ReplaylabStore {
       .run(
         id,
         input.runId,
-        input.stepIndex,
+        stepIndex,
         input.kind,
         input.model,
         input.statusCode,
@@ -223,6 +324,23 @@ export class ReplaylabStore {
     return this.getStepById(id)!;
   }
 
+  /**
+   * Picks the index while inserting, not when the request started: parallel model calls in
+   * one run would otherwise all reserve the same number and hide each other in the UI.
+   */
+  private resolveStepIndex(runId: string, requested?: number): number {
+    if (requested !== undefined && Number.isInteger(requested) && requested >= 0) {
+      const taken = this.db
+        .prepare(`SELECT 1 FROM steps WHERE run_id = ? AND step_index = ?`)
+        .get(runId, requested);
+      if (!taken) return requested;
+    }
+    const row = this.db
+      .prepare(`SELECT COALESCE(MAX(step_index), -1) + 1 AS next FROM steps WHERE run_id = ?`)
+      .get(runId) as { next: number };
+    return Number(row.next);
+  }
+
   recomputeRunAggregates(runId: string): void {
     const steps = this.getStepsForRun(runId);
     const stepCount = steps.length;
@@ -235,7 +353,8 @@ export class ReplaylabStore {
     );
 
     const lastStep = steps[steps.length - 1];
-    const failedStep = [...steps].reverse().find((s) => s.kind === 'error' || s.statusCode >= 400 || Boolean(s.errorMessage));
+    const isReplay = this.getRunById(runId)?.source === 'replay';
+    const failedStep = findUnrecoveredFailure(steps, isReplay);
     const status: RunStatus = failedStep
       ? 'failed'
       : lastStep
@@ -284,35 +403,30 @@ export class ReplaylabStore {
   }
 
   listRuns(filter: RunFilter = {}): AgentRun[] {
+    // Filter inside SQL so a search covers every run, not only the newest page.
+    const where: string[] = [];
+    const params: string[] = [];
+    if (filter.status && filter.status !== 'all') {
+      where.push('status = ?');
+      params.push(filter.status);
+    }
+    if (filter.source && filter.source !== 'all') {
+      where.push('source = ?');
+      params.push(filter.source);
+    }
+    for (const token of normalizeSearchQuery(filter.q).split(' ').filter(Boolean)) {
+      where.push(
+        `(id || ' ' || name || ' ' || model || ' ' || COALESCE(error_summary, '') || ' ' || tags_json) LIKE ? ESCAPE '\\'`
+      );
+      params.push(`%${token.replace(/[\\%_]/g, '\\$&')}%`);
+    }
     const rows = this.db
-      .prepare(`SELECT * FROM runs ORDER BY updated_at DESC LIMIT 200`)
-      .all() as Array<Record<string, unknown>>;
-
-    return rows
-      .map((row) => this.mapRun(row))
-      .filter((run) => {
-        if (filter.status && filter.status !== 'all' && run.status !== filter.status) {
-          return false;
-        }
-        if (filter.source && filter.source !== 'all' && run.source !== filter.source) {
-          return false;
-        }
-        const normalizedQuery = normalizeSearchQuery(filter.q);
-        if (normalizedQuery) {
-          const tokens = normalizedQuery.toLowerCase().split(' ').filter(Boolean);
-          const hay = [
-            run.id,
-            run.name,
-            run.model,
-            run.errorSummary || '',
-            ...run.tags,
-          ]
-            .join(' ')
-            .toLowerCase();
-          return tokens.every((token) => hay.includes(token));
-        }
-        return true;
-      });
+      .prepare(
+        `SELECT * FROM runs ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+         ORDER BY updated_at DESC, rowid DESC LIMIT ${MAX_LISTED_RUNS}`
+      )
+      .all(...params) as Array<Record<string, unknown>>;
+    return rows.map((row) => this.mapRun(row));
   }
 
   getRunById(runId: string): AgentRun | null {
@@ -353,12 +467,13 @@ export class ReplaylabStore {
   }
 
   /**
-   * Finds an active recent proxy run whose message history forms an exact prefix
-   * of incomingMessages, enabling zero-config multi-turn session grouping.
+   * Finds the recent proxy run that incomingMessages continues, so multi-turn sessions are
+   * grouped without any setup. Agents that start from the same prompt are told apart by the
+   * assistant turn they send back. If that is unclear, a new run is started, because mixing
+   * two agents in one trace is worse than splitting one agent in two.
    */
   findContinuationRun(incomingMessages: ChatMessage[]): {
     run: AgentRun;
-    nextStepIndex: number;
     newlyAddedToolMessages: ChatMessage[];
   } | null {
     if (!incomingMessages || incomingMessages.length < 2) return null;
@@ -371,33 +486,33 @@ export class ReplaylabStore {
       )
       .all(cutoffIso) as Array<Record<string, unknown>>;
 
+    const possible: Array<{ run: AgentRun; prefixLength: number }> = [];
     for (const rawRun of recentRuns) {
       const run = this.mapRun(rawRun);
-      const steps = this.getStepsForRun(run.id);
-      const lastLlmStep = [...steps].reverse().find((s) => s.kind === 'llm');
+      const lastLlmStep = this.getStepsForRun(run.id).findLast((s) => s.kind === 'llm');
       if (!lastLlmStep) continue;
 
       const prevMsgs = lastLlmStep.requestBody?.messages || [];
-      if (safeIncoming.length <= prevMsgs.length) continue;
+      if (safeIncoming.length <= prevMsgs.length || !startsWithMessages(safeIncoming, prevMsgs)) {
+        continue;
+      }
 
-      const prefixMatches = prevMsgs.every(
-        (m, idx) =>
-          safeIncoming[idx]?.role === m.role &&
-          (safeIncoming[idx]?.content ?? null) === (m.content ?? null)
-      );
-      if (!prefixMatches) continue;
-
-      // Also verify the next message matches the previous assistant output if present
-      const afterPrefix = safeIncoming.slice(prevMsgs.length);
-      const toolMessages = afterPrefix.filter((m) => m.role === 'tool');
-      return {
-        run,
-        nextStepIndex: steps.length,
-        newlyAddedToolMessages: toolMessages,
-      };
+      const candidate = { run, prefixLength: prevMsgs.length };
+      const match = compareAssistantTurn(lastLlmStep, safeIncoming.slice(prevMsgs.length));
+      if (match === 'same') return this.toContinuation(candidate, safeIncoming);
+      if (match === 'unclear') possible.push(candidate);
     }
+    return possible.length === 1 ? this.toContinuation(possible[0], safeIncoming) : null;
+  }
 
-    return null;
+  private toContinuation(
+    { run, prefixLength }: { run: AgentRun; prefixLength: number },
+    messages: ChatMessage[]
+  ) {
+    return {
+      run,
+      newlyAddedToolMessages: messages.slice(prefixLength).filter((m) => m.role === 'tool'),
+    };
   }
 
   saveRegressionTest(

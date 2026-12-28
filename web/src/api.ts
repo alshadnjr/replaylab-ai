@@ -16,7 +16,7 @@ export interface HealthResponse {
   port: number;
   upstreamConfigured: boolean;
   upstreamBaseUrl: string;
-  serverless?: boolean;
+  publicDemo?: boolean;
 }
 
 export interface RegressionTestListItem {
@@ -24,8 +24,50 @@ export interface RegressionTestListItem {
   lastResults: AssertionResult[] | null;
 }
 
+/** The server wants a login before it shows any data. */
+export class LoginRequiredError extends Error {}
+
+const DEMO_STATE_KEY = 'replaylab-demo-state';
+
+function readDemoState(): string | null {
+  try {
+    return sessionStorage.getItem(DEMO_STATE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The visitor's own changes on the public demo, as JSON. They stay in this browser tab,
+ * because the demo server remembers nothing between requests.
+ */
+let demoState = readDemoState();
+let isPublicDemo = demoState !== null;
+
+function saveDemoState(state: string | null): void {
+  demoState = state;
+  try {
+    if (state === null) sessionStorage.removeItem(DEMO_STATE_KEY);
+    else sessionStorage.setItem(DEMO_STATE_KEY, state);
+  } catch {
+    // Storage is blocked or full: the changes last until the page is reloaded.
+  }
+}
+
+function fetchFromDemo(url: string, init?: RequestInit): Promise<Response> {
+  const method = init?.method ?? 'GET';
+  if (method === 'GET' && demoState === null) return fetch(url, init);
+  const body = typeof init?.body === 'string' ? init.body : 'null';
+  const path = JSON.stringify(url.replace(/^\/api/, ''));
+  return fetch('/api/demo/call', {
+    method: 'POST',
+    headers: { ...(init?.headers as Record<string, string>), 'Content-Type': 'application/json' },
+    body: `{"method":"${method}","path":${path},"body":${body},"state":${demoState ?? 'null'}}`,
+  });
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const res = await (isPublicDemo ? fetchFromDemo(url, init) : fetch(url, init));
   const text = await res.text();
   let parsed: unknown = null;
   try {
@@ -33,19 +75,37 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   } catch {
     parsed = null;
   }
+  if (parsed && typeof parsed === 'object' && 'demoResult' in parsed) {
+    const answer = parsed as { demoResult: unknown; demoState?: unknown };
+    if (answer.demoState) saveDemoState(JSON.stringify(answer.demoState));
+    parsed = answer.demoResult;
+  }
   if (!res.ok) {
-    const errObj = parsed as { error?: string | { message?: string } } | null;
+    const errObj = parsed as { error?: string | { message?: string }; code?: string } | null;
     const msg =
       typeof errObj?.error === 'string'
         ? errObj.error
         : errObj?.error?.message || `Request failed (${res.status})`;
+    if (errObj?.code === 'access_token_required') throw new LoginRequiredError(msg);
     throw new Error(msg);
   }
   return parsed as T;
 }
 
 export const replaylabApi = {
-  getHealth: () => requestJson<HealthResponse>('/api/health'),
+  login: (token: string) =>
+    requestJson<{ ok: boolean }>('/api/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    }),
+
+  getHealth: async () => {
+    const health = await requestJson<HealthResponse>('/api/health');
+    isPublicDemo = Boolean(health.publicDemo);
+    if (!isPublicDemo) saveDemoState(null);
+    return health;
+  },
 
   listRuns: (params?: { status?: string; source?: string; q?: string }) => {
     const search = new URLSearchParams();
@@ -106,6 +166,7 @@ export const replaylabApi = {
         name: string;
         passed: boolean;
         assertions: AssertionResult[];
+        problems: string[];
       }>;
     }>('/api/tests/run', {
       method: 'POST',

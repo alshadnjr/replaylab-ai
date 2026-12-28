@@ -4,19 +4,19 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/node_modules/**', 'data/**'],
+    ignores: ['**/dist/**', '**/node_modules/**', 'data/**', 'package/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['shared/src/**/*.ts', 'server/**/*.ts'],
+    files: ['shared/src/**/*.ts', 'server/**/*.ts', 'scripts/**/*.mjs', 'examples/**/*.mjs'],
     languageOptions: {
       globals: {
         ...globals.node,
       },
     },
     rules: {
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
   {

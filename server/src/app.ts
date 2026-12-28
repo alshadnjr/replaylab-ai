@@ -9,6 +9,8 @@ import { ReplaylabStore } from './db.js';
 import { createProxyRouter } from './proxy.js';
 import { createApiRouter } from './api.js';
 import { seedDemoData } from './demo.js';
+import { createPublicDemoHandler, PROXY_DISABLED_MESSAGE } from './public-demo.js';
+import { createAccessControl, crossSiteGuard, hostGuard, securityHeaders } from './security.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -16,12 +18,15 @@ export function createApp(config: ReplaylabConfig, customStore?: ReplaylabStore)
   app: Express;
   store: ReplaylabStore;
 } {
-  const store = customStore ?? new ReplaylabStore(config.dbPath);
-  if (config.demoSeed && store.listRuns().length === 0) {
+  const store =
+    customStore ?? new ReplaylabStore(config.publicDemo ? ':memory:' : config.dbPath);
+  if (!config.publicDemo && config.demoSeed && store.listRuns().length === 0) {
     seedDemoData(store, { testsDir: config.testsDir, exportSampleTest: false });
   }
 
   const app = express();
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
 
   const allowedOrigins = [
     'http://127.0.0.1:4101',
@@ -39,14 +44,33 @@ export function createApp(config: ReplaylabConfig, customStore?: ReplaylabStore)
       origin: allowedOrigins,
     })
   );
-  app.use(express.json({ limit: '10mb' }));
+  if (!config.publicDemo) app.use(hostGuard(config));
+  app.use(crossSiteGuard(allowedOrigins));
 
-  app.use('/v1', createProxyRouter(store, config));
-  app.use('/api', createApiRouter(store, config));
+  if (config.publicDemo) {
+    // Answer before parsing a body, so prompts sent here by mistake are never read.
+    app.use('/v1', (_req: Request, res: Response) => {
+      res.status(403).json({
+        error: { message: PROXY_DISABLED_MESSAGE, type: 'replaylab_public_demo' },
+      });
+    });
+    app.use(express.json({ limit: '2mb' }));
+    app.use('/api', createPublicDemoHandler(config, createApiRouter));
+  } else {
+    const access = createAccessControl(config);
+    app.use('/api/session', express.json({ limit: '4kb' }), access.sessionRouter);
+    app.use(['/v1', '/api'], access.guard);
+    app.use(express.json({ limit: '10mb' }));
+    app.use('/v1', createProxyRouter(store, config));
+    app.use('/api', createApiRouter(store, config));
+  }
 
   // Serve built web UI in production mode (`npm start`)
-  const webDist = path.resolve(__dirname, '../../web/dist');
-  if (fs.existsSync(webDist)) {
+  // (`server/dist` in the repository, `dist` in the published package).
+  const webDist = ['../../web/dist', '../web/dist']
+    .map((dir) => path.resolve(__dirname, dir))
+    .find((dir) => fs.existsSync(path.join(dir, 'index.html')));
+  if (webDist) {
     app.use(express.static(webDist));
     app.get(/^(?!\/(?:v1|api)\/).*/, (_req: Request, res: Response) => {
       res.sendFile(path.join(webDist, 'index.html'));

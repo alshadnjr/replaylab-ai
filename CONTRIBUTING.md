@@ -25,8 +25,9 @@ Run every check before opening a pull request:
 npm run lint
 npm run typecheck
 npm test
-npm run test:regressions
 npm run build
+npm run test:regressions
+npm run test:example
 ```
 
 ## Security & Replay Rules
@@ -38,4 +39,13 @@ npm run build
 
 ## Reporting Bugs
 
-Check [GitHub Issues](https://github.com/alshadnjr/replaylab-ai/issues). Include reproduction steps, `node -v`, and sanitized trace JSON where possible.
+For security problems, follow [SECURITY.md](SECURITY.md) instead of opening an issue. For everything else, check [GitHub Issues](https://github.com/alshadnjr/replaylab-ai/issues). Include reproduction steps, `node -v`, and sanitized trace JSON where possible.
+
+## Publishing to npm (maintainers)
+
+```bash
+npm run build:package
+npm publish ./package
+```
+
+`build:package` bundles the server, shared code, and web app into one package. Update the version in `package.json` first, and change the "not on npm yet" note in the README after the first release.

@@ -17,6 +17,27 @@ export interface ReplaylabConfig {
   upstreamApiKey: string;
   demoSeed: boolean;
   serverless?: boolean;
+  /** Public demo: no proxy, no live model calls, and a private in-memory store per visitor. */
+  publicDemo?: boolean;
+  /** When set, every /api and /v1 request must present this token. */
+  accessToken?: string;
+  /** Extra Host names accepted besides loopback names and literal IP addresses. */
+  allowedHosts?: string[];
+}
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+
+export function isLoopbackHost(host: string): boolean {
+  return LOOPBACK_HOSTS.has(host.toLowerCase());
+}
+
+/** Refuses to expose recorded prompts to a network without an access token. */
+export function assertSafeBinding(config: ReplaylabConfig): void {
+  if (!isLoopbackHost(config.host) && !config.accessToken) {
+    throw new Error(
+      `Refusing to listen on ${config.host} without a login. Set REPLAYLAB_ACCESS_TOKEN, or use REPLAYLAB_HOST=127.0.0.1.`
+    );
+  }
 }
 
 function isServerlessRuntime(): boolean {
@@ -27,9 +48,7 @@ function resolveDefaultDbPath(serverless: boolean): string {
   const explicit = process.env.REPLAYLAB_DB_PATH || process.env.REWIND_DB_PATH;
   if (explicit) return explicit;
 
-  if (serverless) {
-    return path.join(os.tmpdir(), 'replaylab-data', 'replaylab.db');
-  }
+  if (serverless) return ':memory:';
 
   const primary = path.resolve(process.cwd(), 'data/replaylab.db');
   const legacy = path.resolve(process.cwd(), 'data/rewind.db');
@@ -60,5 +79,11 @@ export function loadConfig(): ReplaylabConfig {
     upstreamApiKey: process.env.OPENAI_API_KEY || '',
     demoSeed: demoFlag !== 'false',
     serverless,
+    publicDemo: serverless || process.env.REPLAYLAB_PUBLIC_DEMO === 'true',
+    accessToken: process.env.REPLAYLAB_ACCESS_TOKEN?.trim() || undefined,
+    allowedHosts: (process.env.REPLAYLAB_ALLOWED_HOSTS || '')
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean),
   };
 }
