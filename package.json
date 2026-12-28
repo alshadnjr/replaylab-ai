@@ -1,6 +1,6 @@
 {
   "name": "replaylab-ai",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turn a failed AI agent run into a CI test. Records your agent locally, replays any step safely, and runs the real agent in CI against recorded model replies.",
   "private": true,
   "type": "module",

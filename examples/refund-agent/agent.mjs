@@ -36,7 +36,7 @@ const messages = [
   {
     role: 'system',
     content:
-      'You decide refunds. Look up the order first. Reply only with JSON: {"orderId", "refund", "amountUsd"}.',
+      'You decide refunds. Look up the order first. Reply only with JSON: {"orderId", "refund", "amountUsd"}. Do not use a code block.',
   },
   { role: 'user', content: input },
 ];

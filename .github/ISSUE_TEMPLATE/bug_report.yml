@@ -19,6 +19,6 @@ body:
     id: versions
     attributes:
       label: Versions
-      placeholder: Replaylab 0.1.0, Node.js 24.1, macOS 15
+      placeholder: Replaylab 0.2.0, Node.js 24.1, macOS 15
     validations:
       required: true
