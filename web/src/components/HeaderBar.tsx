@@ -7,14 +7,14 @@ import {
   Copy,
   Database,
   Flask,
-  LockSimple,
+  GithubLogo,
   Moon,
   Question,
-  Scales,
   Sun,
 } from '@phosphor-icons/react';
 
-export type AppTab = 'runs' | 'tests' | 'overview' | 'privacy' | 'terms';
+import { REPOSITORY_URL } from '../links';
+import type { AppTab } from '../route';
 
 interface HeaderBarProps {
   activeTab: AppTab;
@@ -27,6 +27,7 @@ interface HeaderBarProps {
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
   proxyBaseUrl: string;
+  publicDemo: boolean;
 }
 
 export function HeaderBar({
@@ -40,6 +41,7 @@ export function HeaderBar({
   theme,
   onToggleTheme,
   proxyBaseUrl,
+  publicDemo,
 }: HeaderBarProps) {
   const [copied, setCopied] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -78,7 +80,7 @@ export function HeaderBar({
               borderColor: 'var(--rl-border)',
               color: 'var(--rl-ink)',
             }}
-            className="tabular-nums rounded-[2px] border px-1 font-mono text-[10px]"
+            className="tabular-nums rounded-[2px] border px-1 font-mono text-xs"
           >
             {badge}
           </span>
@@ -122,12 +124,12 @@ export function HeaderBar({
                   backgroundColor: 'var(--rl-elevated)',
                   color: 'var(--rl-muted)',
                 }}
-                className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px]"
+                className="rounded-[2px] border px-1.5 py-0.5 font-mono text-xs"
               >
                 replaylab-ai
               </span>
             </span>
-            <span className="hidden text-[11px] text-[var(--rl-muted)] md:block">
+            <span className="hidden text-xs text-[var(--rl-muted)] md:block">
               Turn a failed agent run into a CI test.
             </span>
           </span>
@@ -144,33 +146,33 @@ export function HeaderBar({
           {navBtn('runs', 'Traces', <ClockCounterClockwise size={14} aria-hidden="true" />)}
           {navBtn('tests', 'CI Tests', <Flask size={14} aria-hidden="true" />, testCount)}
           {navBtn('overview', 'Overview', <BookOpen size={14} aria-hidden="true" />)}
-          {navBtn('privacy', 'Privacy', <LockSimple size={14} aria-hidden="true" />)}
-          {navBtn('terms', 'Terms', <Scales size={14} aria-hidden="true" />)}
         </nav>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={handleCopyBaseUrl}
-          title="Copy OpenAI baseURL"
-          style={{
-            backgroundColor: 'var(--rl-bg)',
-            borderColor: 'var(--rl-border)',
-            color: 'var(--rl-ink)',
-          }}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-[3px] border px-3 py-1.5 font-mono text-[11px] hover:border-[var(--rl-accent)]"
-        >
-          <span className="text-[var(--rl-muted)]">baseURL:</span>
-          <span style={{ color: 'var(--rl-accent)' }} className="font-medium">
-            {proxyBaseUrl}
-          </span>
-          {copied ? (
-            <Check size={13} style={{ color: 'var(--rl-ok)' }} aria-hidden="true" />
-          ) : (
-            <Copy size={13} className="text-[var(--rl-muted)]" aria-hidden="true" />
-          )}
-        </button>
+        {!publicDemo && (
+          <button
+            type="button"
+            onClick={handleCopyBaseUrl}
+            title="Copy OpenAI baseURL"
+            style={{
+              backgroundColor: 'var(--rl-bg)',
+              borderColor: 'var(--rl-border)',
+              color: 'var(--rl-ink)',
+            }}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-[3px] border px-3 py-1.5 font-mono text-xs hover:border-[var(--rl-accent)]"
+          >
+            <span className="text-[var(--rl-muted)]">baseURL:</span>
+            <span style={{ color: 'var(--rl-accent)' }} className="font-medium">
+              {proxyBaseUrl}
+            </span>
+            {copied ? (
+              <Check size={13} style={{ color: 'var(--rl-ok)' }} aria-hidden="true" />
+            ) : (
+              <Copy size={13} className="text-[var(--rl-muted)]" aria-hidden="true" />
+            )}
+          </button>
+        )}
 
         {hasDemoRuns ? (
           <button
@@ -204,11 +206,16 @@ export function HeaderBar({
           </button>
         )}
 
-        <div className="relative">
+        <div
+          className="relative"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setShowHelp(false);
+          }}
+        >
           <button
             type="button"
             onClick={() => setShowHelp((v) => !v)}
-            aria-label="Keyboard shortcuts"
+            aria-label="Help"
             aria-expanded={showHelp}
             style={{
               borderColor: 'var(--rl-border)',
@@ -229,7 +236,7 @@ export function HeaderBar({
               className="rl-panel-enter absolute right-0 mt-1.5 w-64 rounded-[4px] border p-3 text-xs"
             >
               <div className="mb-2 font-semibold">Keyboard Shortcuts</div>
-              <dl className="space-y-1.5 font-mono text-[11px]">
+              <dl className="space-y-1.5 font-mono text-xs">
                 <div className="flex justify-between">
                   <dt className="text-[var(--rl-muted)]">Focus search</dt>
                   <dd
@@ -267,9 +274,32 @@ export function HeaderBar({
                   </dd>
                 </div>
               </dl>
+              <div className="mt-2 flex gap-4 border-t border-[var(--rl-border)] pt-1">
+                {(['privacy', 'terms'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => {
+                      setShowHelp(false);
+                      onTabChange(tab);
+                    }}
+                    className="min-h-[44px] min-w-[44px] capitalize text-[var(--rl-accent)] underline"
+                  >
+                    {tab}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
+
+        <a
+          href={REPOSITORY_URL}
+          aria-label="Replaylab on GitHub"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[3px] border border-[var(--rl-border)] bg-[var(--rl-elevated)] text-[var(--rl-ink)] hover:bg-[var(--rl-hover)]"
+        >
+          <GithubLogo size={15} aria-hidden="true" />
+        </a>
 
         <button
           type="button"
@@ -280,7 +310,7 @@ export function HeaderBar({
             backgroundColor: 'var(--rl-elevated)',
             color: 'var(--rl-ink)',
           }}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-[3px] border px-3 font-mono text-[11px] hover:bg-[var(--rl-hover)]"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-[3px] border px-3 font-mono text-xs hover:bg-[var(--rl-hover)]"
         >
           {theme === 'dark' ? <Sun size={13} aria-hidden="true" /> : <Moon size={13} aria-hidden="true" />}
           <span className="hidden sm:inline">{theme === 'dark' ? 'Off-White' : 'Charcoal'}</span>

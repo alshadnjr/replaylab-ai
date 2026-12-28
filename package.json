@@ -1,7 +1,7 @@
 {
   "name": "replaylab-ai",
   "version": "0.1.0",
-  "description": "Turn a failed agent run into a CI test. Local-first time-travel debugger, OpenAI-compatible proxy, and regression suite for AI agents.",
+  "description": "Turn a failed AI agent run into a CI test. Records your agent locally, replays any step safely, and runs the real agent in CI against recorded model replies.",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -9,7 +9,7 @@
     "type": "git",
     "url": "git+https://github.com/alshadnjr/replaylab-ai.git"
   },
-  "homepage": "https://github.com/alshadnjr/replaylab-ai#readme",
+  "homepage": "https://replaylab-ai.vercel.app",
   "bugs": {
     "url": "https://github.com/alshadnjr/replaylab-ai/issues"
   },
@@ -34,15 +34,28 @@
     "test": "npm run build -w shared && npm test -w server",
     "test:regressions": "npm run build -w shared && npm run build -w server && node server/dist/cli.js test --offline",
     "typecheck": "npm run build -w shared && npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w web",
-    "lint": "eslint shared/src server/src server/tests web/src"
+    "lint": "eslint shared/src server/src server/tests web/src scripts examples",
+    "build:package": "npm run build && node scripts/build-package.mjs",
+    "test:example": "npm run build -w shared && npm run build -w server && node server/dist/cli.js test --dir examples/refund-agent/tests --agent \"node examples/refund-agent/agent.mjs\""
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
     "concurrently": "^9.1.2",
+    "esbuild": "^0.25.12",
     "eslint": "^9.22.0",
     "globals": "^16.0.0",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.26.1"
-  }
+  },
+  "keywords": [
+    "ai-agents",
+    "llm",
+    "openai",
+    "testing",
+    "ci",
+    "debugging",
+    "replay",
+    "regression-testing"
+  ]
 }

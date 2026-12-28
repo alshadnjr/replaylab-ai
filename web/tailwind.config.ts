@@ -9,6 +9,10 @@ const config: Config = {
         sans: ['"IBM Plex Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
+      fontSize: {
+        // 13px is the smallest text in the app.
+        xs: ['0.8125rem', { lineHeight: '1.25rem' }],
+      },
       borderRadius: {
         none: '0px',
         xs: '2px',

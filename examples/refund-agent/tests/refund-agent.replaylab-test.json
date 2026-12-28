@@ -1,0 +1,174 @@
+{
+  "id": "tst_4afa6213c4a1",
+  "slug": "refund-agent",
+  "name": "Refund agent answers in JSON",
+  "description": "Example test: the agent must look up the order, then answer in JSON.",
+  "sourceRunId": "run_6f2798fc2665",
+  "sourceStepIndex": 2,
+  "model": "gpt-6-luna",
+  "requestMessages": [
+    {
+      "role": "system",
+      "content": "You decide refunds. Look up the order first. Reply only with JSON: {\"orderId\", \"refund\", \"amountUsd\"}."
+    },
+    {
+      "role": "user",
+      "content": "Order ORD-9041 arrived damaged. Should we refund it?"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "call_lookup_1",
+          "type": "function",
+          "function": {
+            "name": "lookup_order",
+            "arguments": "{\"orderId\":\"ORD-9041\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_lookup_1",
+      "content": "{\"orderId\":\"ORD-9041\",\"amountUsd\":84.5,\"status\":\"damaged_on_arrival\"}"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "lookup_order",
+        "description": "Find an order by its id",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "orderId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "orderId"
+          ]
+        }
+      }
+    }
+  ],
+  "api": "chat",
+  "requestParams": {
+    "seed": 7
+  },
+  "recordedTurns": [
+    {
+      "model": "gpt-6-luna",
+      "toolNames": [
+        "lookup_order"
+      ],
+      "reuse": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": "You decide refunds. Look up the order first. Reply only with JSON: {\"orderId\", \"refund\", \"amountUsd\"}."
+        },
+        {
+          "role": "user",
+          "content": "Order ORD-9041 arrived damaged. Should we refund it?"
+        }
+      ],
+      "response": {
+        "statusCode": 200,
+        "assistantText": null,
+        "toolCalls": [
+          {
+            "id": "call_lookup_1",
+            "type": "function",
+            "function": {
+              "name": "lookup_order",
+              "arguments": "{\"orderId\":\"ORD-9041\"}"
+            }
+          }
+        ],
+        "promptTokens": 142,
+        "completionTokens": 18,
+        "errorMessage": null
+      }
+    },
+    {
+      "model": "gpt-6-luna",
+      "toolNames": [
+        "lookup_order"
+      ],
+      "reuse": 2,
+      "messages": [
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_lookup_1",
+              "type": "function",
+              "function": {
+                "name": "lookup_order",
+                "arguments": "{\"orderId\":\"ORD-9041\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_lookup_1",
+          "content": "{\"orderId\":\"ORD-9041\",\"amountUsd\":84.5,\"status\":\"damaged_on_arrival\"}"
+        }
+      ],
+      "response": {
+        "statusCode": 200,
+        "assistantText": "{\"orderId\":\"ORD-9041\",\"refund\":true,\"amountUsd\":84.5}",
+        "toolCalls": [],
+        "promptTokens": 201,
+        "completionTokens": 24,
+        "errorMessage": null
+      }
+    }
+  ],
+  "recordedToolStubs": [
+    {
+      "toolName": "call_lookup_1",
+      "output": "{\"orderId\":\"ORD-9041\",\"amountUsd\":84.5,\"status\":\"damaged_on_arrival\"}"
+    },
+    {
+      "toolName": "lookup_order",
+      "callArguments": "{\"orderId\":\"ORD-9041\"}",
+      "output": "{\"orderId\":\"ORD-9041\",\"amountUsd\":84.5,\"status\":\"damaged_on_arrival\"}"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "1",
+      "type": "status_ok"
+    },
+    {
+      "id": "2",
+      "type": "json_valid"
+    },
+    {
+      "id": "3",
+      "type": "tool_called",
+      "value": "lookup_order"
+    },
+    {
+      "id": "4",
+      "type": "contains_text",
+      "value": "ORD-9041"
+    }
+  ],
+  "baselineOutput": {
+    "assistantText": "{\"orderId\":\"ORD-9041\",\"refund\":true,\"amountUsd\":84.5}",
+    "toolCalls": [],
+    "statusCode": 200,
+    "latencyMs": 3,
+    "totalTokens": 225,
+    "errorMessage": null
+  },
+  "createdAt": "2026-12-28T16:00:26.024Z"
+}

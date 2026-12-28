@@ -13,6 +13,14 @@ import type {
 import { computeLineDiff } from '@replaylab-ai/shared';
 import type { ReplaylabConfig } from './config.js';
 import type { ReplaylabStore } from './db.js';
+import { simulateSampleReplay } from './simulation.js';
+import {
+  buildUpstreamBody,
+  callUpstream,
+  detectUpstreamApi,
+  extractRequestParams,
+  messagesToResponsesInput,
+} from './upstream.js';
 
 export interface ReplayError extends Error {
   statusCode?: number;
@@ -209,101 +217,20 @@ function applyOverridesToConversation(
   });
 }
 
-function runSimulatedDemoStep(
-  sourceRunId: string,
-  messages: ChatMessage[],
-  model: string,
-  recordedStubs: RecordedToolStub[],
-  modifiedToolStubs: ModifiedToolStubSummary[] = []
-): {
-  assistantText: string;
-  toolCalls: ToolCall[];
-  promptTokens: number;
-  completionTokens: number;
-  statusCode: number;
-} {
-  if (modifiedToolStubs.length > 0) {
-    const first = modifiedToolStubs[0];
-    return {
-      assistantText: JSON.stringify(
-        {
-          status: 'handled_tool_override',
-          model,
-          tool: first.toolName,
-          preset: first.preset || 'custom',
-          note: 'Simulated demo replay handled modified tool stub output without running live tools.',
-          observedStubPreview: first.overriddenOutput.slice(0, 140),
-        },
-        null,
-        2
-      ),
-      toolCalls: [],
-      promptTokens: 310,
-      completionTokens: 44,
-      statusCode: 200,
-    };
+/** The Responses API nests the same setting under `text.format`, with a flatter JSON schema. */
+function applyResponseFormat(
+  params: Record<string, unknown>,
+  api: 'chat' | 'responses',
+  format: unknown
+): void {
+  if (api === 'chat') {
+    params.response_format = format;
+    return;
   }
-  const systemAndUser = messages
-    .map((m) => m.content || '')
-    .join('\n')
-    .toLowerCase();
-
-  // Refund JSON failure demo -> fixed when strict JSON rule or upgraded model is applied
-  if (
-    sourceRunId.includes('refund') ||
-    systemAndUser.includes('ord-9041') ||
-    systemAndUser.includes('refund')
-  ) {
-    const fixedPayload = JSON.stringify(
-      {
-        orderId: 'ORD-9041',
-        eligible: true,
-        refundAmountUsd: 84.5,
-        reason: 'Damaged item delivered within 14-day return window',
-        currency: 'USD',
-      },
-      null,
-      2
-    );
-    return {
-      assistantText: fixedPayload,
-      toolCalls: [],
-      promptTokens: 320,
-      completionTokens: 46,
-      statusCode: 200,
-    };
-  }
-
-  // Loop / retry demo -> returns graceful missing-file handling using recorded ENOENT
-  if (sourceRunId.includes('triage') || systemAndUser.includes('config.production.json')) {
-    const stubText = recordedStubs[0]?.output || 'ENOENT';
-    return {
-      assistantText: `Stopped retrying after recorded tool returned (${stubText.slice(
-        0,
-        48
-      )}). Missing config.production.json; falling back to config.example.json checklist.`,
-      toolCalls: [],
-      promptTokens: 410,
-      completionTokens: 38,
-      statusCode: 200,
-    };
-  }
-
-  // Timeout / PII demo
-  return {
-    assistantText: JSON.stringify(
-      {
-        status: 'resolved',
-        model,
-        note: 'Simulated demo replay completed cleanly with redacted context and recorded tool outputs.',
-      },
-      null,
-      2
-    ),
-    toolCalls: [],
-    promptTokens: 280,
-    completionTokens: 34,
-    statusCode: 200,
+  const { json_schema: schema, ...rest } = (format ?? {}) as Record<string, unknown>;
+  params.text = {
+    ...((params.text as Record<string, unknown> | undefined) ?? {}),
+    format: { ...rest, ...((schema as Record<string, unknown> | undefined) ?? {}) },
   };
 }
 
@@ -348,11 +275,8 @@ export async function executeReplay(
     throw err;
   }
 
-  const resolvedBaseUrl = (
-    options.upstreamBaseUrl ||
-    config.upstreamBaseUrl ||
-    'https://api.openai.com/v1'
-  ).replace(/\/+$/, '');
+  const resolvedBaseUrl =
+    options.upstreamBaseUrl || config.upstreamBaseUrl || 'https://api.openai.com/v1';
   const resolvedApiKey = options.upstreamKey?.trim() || config.upstreamApiKey;
 
   const isSimulatedDemo =
@@ -390,7 +314,7 @@ export async function executeReplay(
   // Preserve steps before the fork point so the forked run has full timeline context;
   // sourceRun remains completely untouched in SQLite.
   let stepCounter = 0;
-  for (const prev of sourceSteps.slice(0, anchorStep.stepIndex)) {
+  for (const prev of sourceSteps.slice(0, sourceSteps.indexOf(anchorStep))) {
     const prevOverride =
       prev.kind === 'tool_stub' && prev.toolResultName
         ? overrideByToolName.get(prev.toolResultName)
@@ -421,134 +345,108 @@ export async function executeReplay(
   const injectedToolStubs: RecordedToolStub[] = [];
   let conversation: ChatMessage[] = applyOverridesToConversation(baseMessages, overrideByToolName);
   let primaryReplayedStep: AgentStep | undefined;
+  let simulation: ReplayComparison['simulation'];
 
   if (isSimulatedDemo) {
-    const t0 = Date.now();
-    const sim = runSimulatedDemoStep(
-      sourceRun.id,
-      conversation,
-      targetModel,
-      effectiveStubs,
-      modifiedSummaries
-    );
-    const reqBody: ChatCompletionRequest = {
-      ...anchorStep.requestBody,
-      model: targetModel,
-      temperature: payload.temperature ?? anchorStep.requestBody?.temperature,
+    const sim = simulateSampleReplay({
+      run: sourceRun,
+      step: anchorStep,
       messages: conversation,
-      stream: false,
-    };
+      model: targetModel,
+      modifiedToolStubs: modifiedSummaries,
+    });
+    simulation = { fixApplied: sim.fixApplied, note: sim.note };
     primaryReplayedStep = store.appendStep({
       runId: replayedRun.id,
       stepIndex: stepCounter,
-      kind: 'llm',
+      kind: sim.errorMessage ? 'error' : 'llm',
       model: targetModel,
       statusCode: sim.statusCode,
-      latencyMs: Math.max(12, Date.now() - t0 + 18),
-      promptTokens: sim.promptTokens,
-      completionTokens: sim.completionTokens,
-      totalTokens: sim.promptTokens + sim.completionTokens,
-      requestHeaders: { 'x-rewind-replay-mode': 'simulated-demo' },
-      requestBody: reqBody,
-      responseBody: {
-        simulated_demo_replay: true,
-        choices: [{ message: { role: 'assistant', content: sim.assistantText } }],
+      latencyMs: 0,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      requestHeaders: { 'x-replaylab-replay-mode': 'simulated-demo' },
+      requestBody: {
+        ...anchorStep.requestBody,
+        model: targetModel,
+        temperature: payload.temperature ?? anchorStep.requestBody?.temperature,
+        messages: conversation,
+        stream: false,
       },
+      responseBody: { simulated_demo_replay: true, note: sim.note },
       assistantText: sim.assistantText,
       toolCalls: sim.toolCalls,
-      errorMessage: null,
+      errorMessage: sim.errorMessage,
       streamed: false,
     });
   } else {
+    const api = detectUpstreamApi(anchorStep.requestBody);
+    const params = extractRequestParams(anchorStep.requestBody);
+    if (payload.temperature !== undefined) params.temperature = payload.temperature;
+    if (payload.responseFormat !== undefined) {
+      applyResponseFormat(params, api, payload.responseFormat);
+    }
+
+    // Images, files, and reasoning items exist only in the original Responses input, so
+    // send that input as it was unless the user edited the conversation.
+    const recordedInput = anchorStep.requestBody?.input;
+    const originalLength = conversation.length;
+    const keepRecordedInput =
+      api === 'responses' &&
+      JSON.stringify(conversation) === JSON.stringify(anchorStep.requestBody?.messages);
+
     // Live LLM loop up to 4 turns, ALWAYS injecting recorded tool stubs (zero live tool execution)
     for (let turn = 0; turn < 4; turn += 1) {
-      const reqBody: ChatCompletionRequest = {
-        ...anchorStep.requestBody,
+      const upstreamBody = buildUpstreamBody({
+        api,
         model: targetModel,
         messages: conversation,
-        stream: false,
+        tools: anchorStep.requestBody?.tools,
+        params,
+      });
+      if (keepRecordedInput) {
+        upstreamBody.input = [
+          ...(typeof recordedInput === 'string'
+            ? [{ role: 'user', content: recordedInput }]
+            : (recordedInput as unknown[])),
+          ...messagesToResponsesInput(conversation.slice(originalLength)),
+        ];
+        const instructions = anchorStep.requestBody?.instructions;
+        if (instructions !== undefined) upstreamBody.instructions = instructions;
+      }
+      const result = await callUpstream({
+        baseUrl: resolvedBaseUrl,
+        api,
+        apiKey: resolvedApiKey,
+        body: upstreamBody,
+      });
+      const { assistantText, toolCalls, errorMessage } = result;
+      const reqBody: ChatCompletionRequest = {
+        ...upstreamBody,
+        model: targetModel,
+        messages: conversation,
       };
-      if (payload.temperature !== undefined) {
-        reqBody.temperature = payload.temperature;
-      }
-      if (payload.responseFormat !== undefined) {
-        reqBody.response_format = payload.responseFormat;
-      }
 
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      if (resolvedApiKey) {
-        headers.Authorization = `Bearer ${resolvedApiKey}`;
-      }
-
-      const startedAt = Date.now();
-      let statusCode = 502;
-      let parsedJson: Record<string, unknown> | null = null;
-      let assistantText: string | null = null;
-      let toolCalls: ToolCall[] = [];
-      let promptTokens = 0;
-      let completionTokens = 0;
-      let totalTokens = 0;
-      let errorMessage: string | null = null;
-
-      try {
-        const res = await fetch(`${resolvedBaseUrl}/chat/completions`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(reqBody),
-        });
-        statusCode = res.status;
-        const rawText = await res.text();
-        try {
-          parsedJson = JSON.parse(rawText) as Record<string, unknown>;
-        } catch {
-          errorMessage = 'Upstream returned non-JSON payload during replay.';
-        }
-
-        if (!res.ok) {
-          const errObj = parsedJson?.error as Record<string, unknown> | undefined;
-          errorMessage = errObj?.message
-            ? String(errObj.message)
-            : `Upstream HTTP ${res.status}: ${rawText.slice(0, 220)}`;
-        } else if (parsedJson) {
-          const choices = Array.isArray(parsedJson.choices)
-            ? (parsedJson.choices as Array<Record<string, unknown>>)
-            : [];
-          const msg = (choices[0]?.message || {}) as Record<string, unknown>;
-          if (typeof msg.content === 'string') assistantText = msg.content;
-          if (Array.isArray(msg.tool_calls)) toolCalls = msg.tool_calls as ToolCall[];
-          const usage = (parsedJson.usage || {}) as Record<string, unknown>;
-          promptTokens = Number(usage.prompt_tokens || 0);
-          completionTokens = Number(usage.completion_tokens || 0);
-          totalTokens = Number(usage.total_tokens || promptTokens + completionTokens);
-        }
-      } catch (netErr) {
-        errorMessage = `Replay upstream failed: ${
-          netErr instanceof Error ? netErr.message : String(netErr)
-        }`;
-      }
-
-      const recordedStep = store.appendStep({
+      primaryReplayedStep = store.appendStep({
         runId: replayedRun.id,
         stepIndex: stepCounter,
         kind: errorMessage ? 'error' : 'llm',
         model: targetModel,
-        statusCode,
-        latencyMs: Date.now() - startedAt,
-        promptTokens,
-        completionTokens,
-        totalTokens,
-        requestHeaders: headers,
+        statusCode: result.statusCode,
+        latencyMs: result.latencyMs,
+        promptTokens: result.promptTokens,
+        completionTokens: result.completionTokens,
+        totalTokens: result.totalTokens,
+        requestHeaders: result.requestHeaders,
         requestBody: reqBody,
-        responseBody: parsedJson,
+        responseBody: result.responseBody,
         assistantText,
         toolCalls,
         errorMessage,
         streamed: false,
       });
       stepCounter += 1;
-      primaryReplayedStep = recordedStep;
 
       if (errorMessage || toolCalls.length === 0) {
         break;
@@ -625,5 +523,6 @@ export async function executeReplay(
     latencyDeltaMs: finalReplayedRun.totalLatencyMs - sourceRun.totalLatencyMs,
     injectedToolStubs,
     modifiedToolStubs: modifiedSummaries,
+    ...(simulation ? { simulation } : {}),
   };
 }

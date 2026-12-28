@@ -97,7 +97,9 @@ const BundleRequestBodySchema = z
     stop: z.union([z.string(), z.array(z.string())]).optional(),
     metadata: z.record(z.string(), z.string()).optional(),
   })
-  .strict();
+  // Providers add request settings all the time (seed, stream_options, reasoning), so
+  // unknown ones are kept. They are only ever stored and displayed as data.
+  .catchall(z.unknown());
 
 const BundleRunSchema = z
   .object({

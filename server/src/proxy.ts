@@ -9,6 +9,7 @@ import type {
 import { approximateTokenCount } from './pricing.js';
 import type { ReplaylabConfig } from './config.js';
 import type { ReplaylabStore } from './db.js';
+import { scopeServerKey } from './upstream.js';
 import {
   accumulateResponsesSseLine,
   createResponsesStreamAccumulator,
@@ -69,7 +70,8 @@ function resolveTimeoutMs(req: Request): number {
   return Math.max(20, Math.min(300_000, Math.round(parsed)));
 }
 
-function buildForwardHeaders(req: Request, config: ReplaylabConfig): Record<string, string> {
+function buildForwardHeaders(req: Request, baseConfig: ReplaylabConfig): Record<string, string> {
+  const config = scopeServerKey(baseConfig, resolveUpstreamUrl(req, baseConfig));
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
@@ -97,7 +99,7 @@ function resolveOrCreateProxyRun(
   messages: ChatMessage[],
   model: string,
   storedRequestBody: ChatCompletionRequest
-): { runId: string; nextStepIndex: number } {
+): { runId: string; stepIndex?: number } {
   const explicitRunId = (
     req.header('x-replaylab-run-id') || req.header('x-rewind-run-id')
   )?.trim();
@@ -107,31 +109,25 @@ function resolveOrCreateProxyRun(
     req.header('x-replaylab-step-index') || req.header('x-rewind-step-index');
 
   if (explicitRunId) {
-    const existing = store.getRunById(explicitRunId);
-    if (existing) {
-      const nextStepIndex =
-        explicitStepIdx !== undefined && !Number.isNaN(Number(explicitStepIdx))
-          ? Number(explicitStepIdx)
-          : store.getStepsForRun(existing.id).length;
-      return { runId: existing.id, nextStepIndex };
+    const requested = explicitStepIdx ? Number(explicitStepIdx) : Number.NaN;
+    const stepIndex = Number.isInteger(requested) && requested >= 0 ? requested : undefined;
+    if (!store.getRunById(explicitRunId)) {
+      store.createRun({
+        id: explicitRunId,
+        name: deriveRunName(messages, explicitRunName),
+        source: 'proxy',
+        model,
+      });
     }
-    const created = store.createRun({
-      id: explicitRunId,
-      name: deriveRunName(messages, explicitRunName),
-      source: 'proxy',
-      model,
-    });
-    return { runId: created.id, nextStepIndex: 0 };
+    return { runId: explicitRunId, stepIndex };
   }
 
   const continuation = store.findContinuationRun(messages);
   if (continuation) {
-    let nextStepIndex = continuation.nextStepIndex;
     // Persist newly added tool replies between LLM calls as deterministic trace steps
     for (const toolMsg of continuation.newlyAddedToolMessages) {
       store.appendStep({
         runId: continuation.run.id,
-        stepIndex: nextStepIndex,
         kind: 'tool_stub',
         model,
         statusCode: 200,
@@ -148,9 +144,8 @@ function resolveOrCreateProxyRun(
         toolResultContent: toolMsg.content || '',
         errorMessage: null,
       });
-      nextStepIndex += 1;
     }
-    return { runId: continuation.run.id, nextStepIndex };
+    return { runId: continuation.run.id };
   }
 
   const created = store.createRun({
@@ -159,7 +154,7 @@ function resolveOrCreateProxyRun(
     source: 'proxy',
     model,
   });
-  return { runId: created.id, nextStepIndex: 0 };
+  return { runId: created.id };
 }
 
 function accumulateChatSseLine(line: string, acc: StreamAccumulator): void {
@@ -294,7 +289,7 @@ async function handleProxyForward(options: {
   } = options;
 
   const startedAt = Date.now();
-  const { runId, nextStepIndex } = resolveOrCreateProxyRun(
+  const { runId, stepIndex } = resolveOrCreateProxyRun(
     store,
     req,
     messages,
@@ -388,7 +383,7 @@ async function handleProxyForward(options: {
 
         store.appendStep({
           runId,
-          stepIndex: nextStepIndex,
+          stepIndex,
           kind: errMsg ? 'error' : 'llm',
           model,
           statusCode: timedOut ? 504 : errMsg ? 499 : upstreamRes.status,
@@ -442,7 +437,7 @@ async function handleProxyForward(options: {
 
     store.appendStep({
       runId,
-      stepIndex: nextStepIndex,
+      stepIndex,
       kind: outcome.errorMessage ? 'error' : 'llm',
       model,
       statusCode: upstreamRes.status,
@@ -477,7 +472,7 @@ async function handleProxyForward(options: {
 
     store.appendStep({
       runId,
-      stepIndex: nextStepIndex,
+      stepIndex,
       kind: 'error',
       model,
       statusCode,

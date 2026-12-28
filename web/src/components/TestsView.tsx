@@ -6,11 +6,20 @@ import type { RegressionTestListItem } from '../api';
 interface TestsViewProps {
   tests: RegressionTestListItem[];
   loading: boolean;
+  publicDemo: boolean;
   onRunTests: (mode: 'offline' | 'live', optionalKey?: string) => Promise<void>;
   onDeleteTest: (id: string) => void | Promise<void>;
 }
 
-export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsViewProps) {
+const CI_COMMAND = 'npm run replaylab -- test --agent "node your-agent.js"';
+
+export function TestsView({
+  tests,
+  loading,
+  publicDemo,
+  onRunTests,
+  onDeleteTest,
+}: TestsViewProps) {
   const [runningMode, setRunningMode] = useState<'offline' | 'live' | null>(null);
   const [tempKey, setTempKey] = useState('');
   const [copiedCli, setCopiedCli] = useState(false);
@@ -26,7 +35,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
 
   const copyCli = async () => {
     try {
-      await navigator.clipboard.writeText('npx replaylab-ai test --offline');
+      await navigator.clipboard.writeText(CI_COMMAND);
       setCopiedCli(true);
       setTimeout(() => setCopiedCli(false), 1500);
     } catch {
@@ -49,8 +58,9 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
               CI Regression Tests ({tests.length})
             </h1>
             <p style={{ color: 'var(--rl-muted)' }} className="mt-1 text-xs">
-              Turn a failed agent run into a repeatable assertion suite executed in GitHub Actions
-              or locally via CLI.
+              In CI, start your real agent with the command below. Replaylab plays back the
+              recorded model replies, so it needs no API key, and it fails if your agent changes
+              its prompts, skips a tool, crashes, or stops early.
             </p>
             <div
               style={{
@@ -58,10 +68,10 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                 backgroundColor: 'var(--rl-elevated)',
                 color: 'var(--rl-ink)',
               }}
-              className="mt-2.5 inline-flex items-center gap-2 rounded-[2px] border px-2.5 py-1 font-mono text-[11px]"
+              className="mt-2.5 inline-flex items-center gap-2 rounded-[2px] border px-2.5 py-1 font-mono text-xs"
             >
               <Terminal size={12} style={{ color: 'var(--rl-accent)' }} aria-hidden="true" />
-              <span>npx replaylab-ai test --offline | npm run test:regressions</span>
+              <code className="break-all">{CI_COMMAND}</code>
               <button
                 type="button"
                 onClick={copyCli}
@@ -92,40 +102,47 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                 className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3.5 py-2 text-xs font-medium disabled:opacity-50"
               >
                 <Play size={13} aria-hidden="true" />
-                <span>{runningMode === 'offline' ? 'Checking...' : 'Run Offline Baselines'}</span>
+                <span>{runningMode === 'offline' ? 'Checking...' : 'Check Saved Answers'}</span>
               </button>
-              <button
-                type="button"
-                disabled={runningMode !== null || tests.length === 0}
-                onClick={() => handleRun('live')}
-                style={{
-                  backgroundColor: 'var(--rl-accent)',
-                  color: 'var(--rl-accent-ink)',
-                }}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-3.5 py-2 text-xs font-medium disabled:opacity-50"
-              >
-                <Play size={13} weight="fill" aria-hidden="true" />
-                <span>{runningMode === 'live' ? 'Running Live...' : 'Run Live Against LLM'}</span>
-              </button>
+              {!publicDemo && (
+                <button
+                  type="button"
+                  disabled={runningMode !== null || tests.length === 0}
+                  onClick={() => handleRun('live')}
+                  style={{
+                    backgroundColor: 'var(--rl-accent)',
+                    color: 'var(--rl-accent-ink)',
+                  }}
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-3.5 py-2 text-xs font-medium disabled:opacity-50"
+                >
+                  <Play size={13} weight="fill" aria-hidden="true" />
+                  <span>{runningMode === 'live' ? 'Running Live...' : 'Run Against Real Model'}</span>
+                </button>
+              )}
             </div>
-            <div className="flex items-center gap-1.5">
-              <Key size={12} style={{ color: 'var(--rl-muted)' }} aria-hidden="true" />
-              <input
-                id="tests-upstream-key"
-                name="testsUpstreamApiKey"
-                type="password"
-                value={tempKey}
-                onChange={(e) => setTempKey(e.target.value)}
-                placeholder="Optional API key for live run"
-                aria-label="Optional API key for live regression run"
-                style={{
-                  borderColor: 'var(--rl-border)',
-                  backgroundColor: 'var(--rl-elevated)',
-                  color: 'var(--rl-ink)',
-                }}
-                className="min-h-[44px] w-60 rounded-[2px] border px-2.5 py-2 font-mono text-[11px]"
-              />
-            </div>
+            {!publicDemo && (
+              <div className="flex items-center gap-1.5">
+                <Key size={12} style={{ color: 'var(--rl-muted)' }} aria-hidden="true" />
+                <input
+                  id="tests-upstream-key"
+                  name="testsUpstreamApiKey"
+                  type="password"
+                  value={tempKey}
+                  onChange={(e) => setTempKey(e.target.value)}
+                  placeholder="Optional API key for live run"
+                  aria-label="Optional API key for live regression run"
+                  style={{
+                    borderColor: 'var(--rl-border)',
+                    backgroundColor: 'var(--rl-elevated)',
+                    color: 'var(--rl-ink)',
+                  }}
+                  className="min-h-[44px] w-60 rounded-[2px] border px-2.5 py-2 font-mono text-xs"
+                />
+              </div>
+            )}
+            <p className="max-w-xs text-xs text-[var(--rl-muted)] sm:text-right">
+              Checking saved answers cannot notice changes in your agent.
+            </p>
           </div>
         </div>
 
@@ -172,7 +189,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
         ) : (
           <div className="space-y-3">
             {tests.map(({ spec, lastResults }) => {
-              const allPassed = lastResults ? lastResults.every((r) => r.passed) : null;
+              const allPassed = lastResults?.length ? lastResults.every((r) => r.passed) : null;
               return (
                 <article
                   key={spec.slug}
@@ -194,7 +211,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                             backgroundColor: 'var(--rl-surface)',
                             color: 'var(--rl-ink)',
                           }}
-                          className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px]"
+                          className="rounded-[2px] border px-1.5 py-0.5 font-mono text-xs"
                         >
                           {spec.model}
                         </span>
@@ -205,7 +222,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                               backgroundColor: 'var(--rl-ok-soft)',
                               color: 'var(--rl-ok)',
                             }}
-                            className="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-semibold"
+                            className="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-xs font-semibold"
                           >
                             PASS
                           </span>
@@ -217,7 +234,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                               backgroundColor: 'var(--rl-err-soft)',
                               color: 'var(--rl-err)',
                             }}
-                            className="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-semibold"
+                            className="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-xs font-semibold"
                           >
                             FAIL
                           </span>
@@ -228,7 +245,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                       </p>
                       <div
                         style={{ color: 'var(--rl-muted)' }}
-                        className="mt-1.5 font-mono text-[11px] tabular-nums"
+                        className="mt-1.5 font-mono text-xs tabular-nums"
                       >
                         slug: {spec.slug} / stubs: {spec.recordedToolStubs.length}
                       </div>
@@ -254,7 +271,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                           backgroundColor: 'var(--rl-surface)',
                           color: 'var(--rl-ink)',
                         }}
-                        className="rounded-[2px] border px-2 py-0.5 font-mono text-[11px]"
+                        className="rounded-[2px] border px-2 py-0.5 font-mono text-xs"
                       >
                         {a.type}
                         {a.value !== undefined && a.value !== '' ? `: ${a.value}` : ''}
@@ -265,7 +282,7 @@ export function TestsView({ tests, loading, onRunTests, onDeleteTest }: TestsVie
                   {lastResults && (
                     <div
                       style={{ borderColor: 'var(--rl-border)' }}
-                      className="mt-3 space-y-1 border-t pt-2.5 font-mono text-[11px]"
+                      className="mt-3 space-y-1 border-t pt-2.5 font-mono text-xs"
                     >
                       {lastResults.map((res) => (
                         <div
