@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ArrowCounterClockwise,
   ArrowRight,
@@ -26,16 +26,25 @@ import {
 } from '@replaylab-ai/shared';
 import { replaylabApi } from '../api';
 import { RunStatusBadge } from './StatusBadges';
+import { Modal } from './Modal';
 
 interface ReplayModalProps {
   detail: RunDetail;
   fromStepIndex: number;
+  publicDemo: boolean;
   onClose: () => void;
   onReplayComplete: (comparison: ReplayComparison) => void;
   onSaveFixAsTest: (comparison: ReplayComparison) => void;
 }
 
-const COMMON_MODELS = ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1', 'o4-mini'];
+const COMMON_MODELS = [
+  'gpt-6.3-astra',
+  'gpt-6.2-sol',
+  'gpt-6.1-terra',
+  'gpt-6-luna',
+  'claude-opus-5-6',
+  'claude-sonnet-5-6',
+];
 
 interface EditableToolStub {
   toolName: string;
@@ -95,6 +104,7 @@ function collectInitialStubs(detail: RunDetail): EditableToolStub[] {
 export function ReplayModal({
   detail,
   fromStepIndex,
+  publicDemo,
   onClose,
   onReplayComplete,
   onSaveFixAsTest,
@@ -110,7 +120,7 @@ export function ReplayModal({
   const [temperature, setTemperature] = useState<string>(
     anchorStep?.requestBody?.temperature !== undefined
       ? String(anchorStep.requestBody.temperature)
-      : '0.2'
+      : ''
   );
   const [messages, setMessages] = useState<ChatMessage[]>(() =>
     (anchorStep?.requestBody?.messages || []).map((m) => ({ ...m }))
@@ -136,14 +146,6 @@ export function ReplayModal({
       output: s.output,
       preset: s.preset,
     }));
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const handleMessageEdit = (idx: number, content: string) => {
     setMessages((prev) => prev.map((m, i) => (i === idx ? { ...m, content } : m)));
@@ -184,13 +186,7 @@ export function ReplayModal({
   };
 
   return (
-    <div
-      style={{ backgroundColor: 'rgba(20, 21, 24, 0.72)' }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="replay-modal-title"
-    >
+    <Modal labelledBy="replay-modal-title" onClose={onClose}>
       <div
         style={{
           borderColor: 'var(--rl-border-strong)',
@@ -213,7 +209,7 @@ export function ReplayModal({
             </h2>
             <p
               style={{ color: 'var(--rl-muted)' }}
-              className="mt-0.5 truncate font-mono text-[11px]"
+              className="mt-0.5 truncate font-mono text-xs"
             >
               {detail.run.name} ({detail.run.id})
             </p>
@@ -266,6 +262,7 @@ export function ReplayModal({
                 </span>
                 <input
                   id="replay-model-input"
+                  data-autofocus
                   name="targetModel"
                   list="replaylab-models"
                   value={model}
@@ -286,7 +283,7 @@ export function ReplayModal({
 
               <label htmlFor="replay-temperature-input" className="block">
                 <span style={{ color: 'var(--rl-muted)' }} className="mb-1 block text-xs font-medium">
-                  Temperature
+                  Temperature (blank keeps the recorded setting)
                 </span>
                 <input
                   id="replay-temperature-input"
@@ -323,7 +320,7 @@ export function ReplayModal({
                   >
                     <div
                       style={{ color: 'var(--rl-muted)' }}
-                      className="mb-1 flex items-center justify-between font-mono text-[11px] font-medium capitalize"
+                      className="mb-1 flex items-center justify-between font-mono text-xs font-medium capitalize"
                     >
                       <span>
                         {msg.role}
@@ -380,12 +377,12 @@ export function ReplayModal({
                         backgroundColor: 'var(--rl-warn-soft)',
                         color: 'var(--rl-warn)',
                       }}
-                      className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] font-medium"
+                      className="rounded-[2px] border px-1.5 py-0.5 font-mono text-xs font-medium"
                     >
                       {modifiedOverrides.length} modified
                     </span>
                   ) : (
-                    <span style={{ color: 'var(--rl-muted)' }} className="text-[11px]">
+                    <span style={{ color: 'var(--rl-muted)' }} className="text-xs">
                       Data only
                     </span>
                   )}
@@ -397,7 +394,7 @@ export function ReplayModal({
                     style={{ borderColor: 'var(--rl-border)' }}
                     className="space-y-3 border-t p-3"
                   >
-                    <p style={{ color: 'var(--rl-muted)' }} className="text-[11px]">
+                    <p style={{ color: 'var(--rl-muted)' }} className="text-xs">
                       Override any recorded tool output as plain data (real tools never execute).
                     </p>
                     {editableStubs.map((stub, idx) => {
@@ -427,7 +424,7 @@ export function ReplayModal({
                                     backgroundColor: 'var(--rl-warn-soft)',
                                     color: 'var(--rl-warn)',
                                   }}
-                                  className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px]"
+                                  className="rounded-[2px] border px-1.5 py-0.5 font-mono text-xs"
                                 >
                                   Modified
                                 </span>
@@ -449,7 +446,7 @@ export function ReplayModal({
                                   backgroundColor: 'var(--rl-surface)',
                                   color: 'var(--rl-ink)',
                                 }}
-                                className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-[2px] border px-2.5 text-[11px]"
+                                className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-[2px] border px-2.5 text-xs"
                               >
                                 <ArrowCounterClockwise size={12} aria-hidden="true" />
                                 <span>Reset</span>
@@ -490,7 +487,7 @@ export function ReplayModal({
                                             color: 'var(--rl-muted)',
                                           }
                                     }
-                                    className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] border px-2.5 text-[11px] font-medium hover:text-[var(--rl-ink)]"
+                                    className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] border px-2.5 text-xs font-medium hover:text-[var(--rl-ink)]"
                                   >
                                     {presetMeta.label}
                                   </button>
@@ -528,9 +525,10 @@ export function ReplayModal({
                 borderColor: 'var(--rl-border)',
                 backgroundColor: 'var(--rl-surface)',
               }}
+              hidden={publicDemo}
               className="space-y-2 rounded-[3px] border p-3"
             >
-              <label htmlFor="replay-upstream-key" className="block">
+              <label htmlFor="replay-upstream-key" className="block" hidden={publicDemo}>
                 <span
                   style={{ color: 'var(--rl-muted)' }}
                   className="mb-1 flex items-center gap-1.5 text-xs font-medium"
@@ -545,6 +543,7 @@ export function ReplayModal({
                   value={tempApiKey}
                   onChange={(e) => setTempApiKey(e.target.value)}
                   placeholder="Optional API key (uses server OPENAI_API_KEY if blank)"
+                  autoComplete="off"
                   style={{
                     borderColor: 'var(--rl-border)',
                     backgroundColor: 'var(--rl-elevated)',
@@ -554,7 +553,7 @@ export function ReplayModal({
                 />
               </label>
 
-              {detail.run.source === 'demo' && !normalizeApiKeyInput(tempApiKey) && (
+              {detail.run.source === 'demo' && !publicDemo && !normalizeApiKeyInput(tempApiKey) && (
                 <label
                   htmlFor="replay-simulate-demo"
                   style={{ color: 'var(--rl-ink)' }}
@@ -570,7 +569,7 @@ export function ReplayModal({
                     className="h-5 w-5"
                   />
                   <span>
-                    Simulate sample fix offline (no API key needed, labelled as sample)
+                    Use the built-in sample answer (no model, no API key)
                   </span>
                 </label>
               )}
@@ -620,6 +619,7 @@ export function ReplayModal({
           </div>
 
           <div
+            role="status"
             style={{ backgroundColor: 'var(--rl-surface)' }}
             className="flex flex-col gap-3 p-5"
           >
@@ -632,18 +632,30 @@ export function ReplayModal({
                 className="flex flex-1 flex-col items-center justify-center rounded-[3px] border border-dashed p-8 text-center"
               >
                 <p style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
-                  Edit prompt or model on the left and click Run Replay
+                  Edit the messages, then click Run Replay
                 </p>
                 <p
                   style={{ color: 'var(--rl-muted)' }}
-                  className="mt-1.5 max-w-sm text-[11px] leading-relaxed"
+                  className="mt-1.5 max-w-sm text-xs leading-relaxed"
                 >
-                  Replaylab compares the original response against your forked replay and tracks
-                  token and latency deltas without invoking real tools.
+                  {detail.run.source === 'demo' && simulateDemoFix
+                    ? 'This sample runs without a model. It knows one good fix and will tell you what to try.'
+                    : 'You will see the old and new answers side by side. Real tools never run.'}
                 </p>
               </div>
             ) : (
               <>
+                {comparison.simulation && (
+                  <p
+                    className={`rounded-[3px] border px-3 py-2 text-xs ${
+                      comparison.simulation.fixApplied
+                        ? 'border-[var(--rl-ok)] bg-[var(--rl-ok-soft)]'
+                        : 'border-[var(--rl-warn)] bg-[var(--rl-warn-soft)]'
+                    }`}
+                  >
+                    {comparison.simulation.note}
+                  </p>
+                )}
                 <div
                   style={{
                     borderColor: 'var(--rl-border)',
@@ -662,7 +674,8 @@ export function ReplayModal({
                   </div>
                   <div
                     style={{ color: 'var(--rl-muted)' }}
-                    className="flex gap-3 font-mono text-[11px] tabular-nums"
+                    className="gap-3 font-mono text-xs tabular-nums [&:not([hidden])]:flex"
+                    hidden={Boolean(comparison.simulation)}
                   >
                     <span>
                       tokens:{' '}
@@ -704,6 +717,7 @@ export function ReplayModal({
                   >
                     <button
                       type="button"
+                      aria-pressed={diffMode === 'split'}
                       onClick={() => setDiffMode('split')}
                       style={
                         diffMode === 'split'
@@ -713,12 +727,13 @@ export function ReplayModal({
                             }
                           : { color: 'var(--rl-muted)' }
                       }
-                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] px-3 font-mono text-[11px] font-medium"
+                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] px-3 font-mono text-xs font-medium"
                     >
                       Side-by-Side
                     </button>
                     <button
                       type="button"
+                      aria-pressed={diffMode === 'unified'}
                       onClick={() => setDiffMode('unified')}
                       style={
                         diffMode === 'unified'
@@ -728,7 +743,7 @@ export function ReplayModal({
                             }
                           : { color: 'var(--rl-muted)' }
                       }
-                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] px-3 font-mono text-[11px] font-medium"
+                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] px-3 font-mono text-xs font-medium"
                     >
                       Line Diff
                     </button>
@@ -753,7 +768,7 @@ export function ReplayModal({
                           backgroundColor: 'var(--rl-warn-soft)',
                           color: 'var(--rl-warn)',
                         }}
-                        className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] font-medium"
+                        className="rounded-[2px] border px-1.5 py-0.5 font-mono text-xs font-medium"
                       >
                         {comparison.modifiedToolStubs.length} Modified
                       </span>
@@ -762,7 +777,7 @@ export function ReplayModal({
                       <div
                         key={mod.toolName}
                         style={{ borderColor: 'var(--rl-border)' }}
-                        className="space-y-1 border-t pt-2 font-mono text-[11px]"
+                        className="space-y-1 border-t pt-2 font-mono text-xs"
                       >
                         <div className="flex items-center gap-2">
                           <strong style={{ color: 'var(--rl-ink)' }}>{mod.toolName}</strong>
@@ -808,7 +823,7 @@ export function ReplayModal({
                           backgroundColor: 'var(--rl-err-soft)',
                           color: 'var(--rl-err)',
                         }}
-                        className="border-b px-3 py-1.5 font-mono text-[11px] font-semibold"
+                        className="border-b px-3 py-1.5 font-mono text-xs font-semibold"
                       >
                         Original ({comparison.originalRun.model})
                       </div>
@@ -832,7 +847,7 @@ export function ReplayModal({
                           backgroundColor: 'var(--rl-ok-soft)',
                           color: 'var(--rl-ok)',
                         }}
-                        className="border-b px-3 py-1.5 font-mono text-[11px] font-semibold"
+                        className="border-b px-3 py-1.5 font-mono text-xs font-semibold"
                       >
                         Replayed ({comparison.replayedRun.model})
                       </div>
@@ -880,7 +895,7 @@ export function ReplayModal({
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                   <span
                     style={{ color: 'var(--rl-muted)' }}
-                    className="font-mono text-[11px] tabular-nums"
+                    className="font-mono text-xs tabular-nums"
                   >
                     Tool stubs injected: {comparison.injectedToolStubs.length}
                     {comparison.modifiedToolStubs && comparison.modifiedToolStubs.length > 0
@@ -897,7 +912,11 @@ export function ReplayModal({
                     className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium"
                   >
                     <Flask size={13} aria-hidden="true" />
-                    <span>Turn Fixed Run into CI Test</span>
+                    <span>
+                      {comparison.replayedRun.status === 'completed'
+                        ? 'Save Fixed Run as CI Test'
+                        : 'Save Anyway as CI Test'}
+                    </span>
                   </button>
                 </div>
               </>
@@ -905,6 +924,6 @@ export function ReplayModal({
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -67,6 +67,8 @@ export function normalizeResponsesInputToMessages(body: ResponsesRequestBody): C
     if (!rawItem || typeof rawItem !== 'object') continue;
     const item = rawItem as Record<string, unknown>;
     const itemType = typeof item.type === 'string' ? item.type : '';
+    // Reasoning items carry no readable message; they are not something the user said.
+    if (itemType === 'reasoning') continue;
 
     if (itemType === 'function_call') {
       const callId = String(item.call_id || item.id || `call_${messages.length}`);

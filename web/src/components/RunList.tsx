@@ -27,6 +27,7 @@ interface RunListProps {
   onImportBundle: (payload: unknown) => Promise<void>;
   onImportError: (message: string) => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
+  publicDemo: boolean;
 }
 
 function formatTime(iso: string): string {
@@ -51,6 +52,7 @@ export function RunList({
   onImportBundle,
   onImportError,
   searchInputRef,
+  publicDemo,
 }: RunListProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -80,7 +82,7 @@ export function RunList({
         backgroundColor: 'var(--rl-surface)',
         borderColor: 'var(--rl-border)',
       }}
-      className="flex max-h-[38vh] w-full flex-col border-b lg:h-full lg:max-h-none lg:w-[340px] lg:max-w-[360px] lg:shrink-0 lg:border-b-0 lg:border-r"
+      className="flex max-h-[62vh] w-full flex-col border-b lg:h-full lg:max-h-none lg:w-[340px] lg:max-w-[360px] lg:shrink-0 lg:border-b-0 lg:border-r"
     >
       <div
         style={{ borderColor: 'var(--rl-border)' }}
@@ -103,9 +105,10 @@ export function RunList({
             />
             <button
               type="button"
+              hidden={publicDemo}
               onClick={() => fileInputRef.current?.click()}
               aria-label="Import bundle"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-[2px] px-2.5 text-xs text-[var(--rl-muted)] hover:bg-[var(--rl-hover)] hover:text-[var(--rl-ink)]"
+              className="min-h-[44px] min-w-[44px] items-center [&:not([hidden])]:inline-flex justify-center gap-1 rounded-[2px] px-2.5 text-xs text-[var(--rl-muted)] hover:bg-[var(--rl-hover)] hover:text-[var(--rl-ink)]"
             >
               <UploadSimple size={12} aria-hidden="true" />
               <span>Import</span>
@@ -146,48 +149,39 @@ export function RunList({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1">
+        <div role="group" aria-label="Filter runs" className="flex items-center gap-1">
           {(['all', 'failed', 'completed'] as const).map((status) => {
             const active = statusFilter === status;
             return (
               <button
                 key={status}
                 type="button"
-                onClick={() => onStatusFilterChange(status)}
+                aria-pressed={active}
+                                onClick={() => onStatusFilterChange(status)}
                 style={{
                   backgroundColor: active ? 'var(--rl-accent-soft)' : 'var(--rl-bg)',
                   borderColor: active ? 'var(--rl-accent)' : 'var(--rl-border)',
                   color: active ? 'var(--rl-accent)' : 'var(--rl-muted)',
                 }}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] border px-2.5 text-[11px] capitalize hover:text-[var(--rl-ink)]"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] border px-2.5 text-xs capitalize hover:text-[var(--rl-ink)]"
               >
                 {status}
               </button>
             );
           })}
-          <span
-            style={{ borderColor: 'var(--rl-border)' }}
-            className="mx-0.5 h-4 border-l"
-            aria-hidden="true"
-          />
-          {(['all', 'proxy', 'replay', 'imported', 'demo'] as const).map((src) => {
-            const active = sourceFilter === src;
-            return (
-              <button
-                key={src}
-                type="button"
-                onClick={() => onSourceFilterChange(src)}
-                style={{
-                  backgroundColor: active ? 'var(--rl-elevated)' : 'var(--rl-bg)',
-                  borderColor: active ? 'var(--rl-border-strong)' : 'var(--rl-border)',
-                  color: active ? 'var(--rl-ink)' : 'var(--rl-muted)',
-                }}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] border px-2.5 text-[11px] capitalize hover:text-[var(--rl-ink)]"
-              >
-                {src === 'demo' ? 'sample' : src}
-              </button>
-            );
-          })}
+          <select
+            id="run-source"
+            value={sourceFilter}
+            onChange={(e) => onSourceFilterChange(e.target.value)}
+            aria-label="Filter by source"
+            className="min-h-[44px] min-w-0 flex-1 rounded-[2px] border border-[var(--rl-border)] bg-[var(--rl-bg)] px-1.5 text-xs text-[var(--rl-ink)]"
+          >
+            <option value="all">Any source</option>
+            <option value="proxy">Recorded</option>
+            <option value="replay">Replay</option>
+            <option value="imported">Imported</option>
+            <option value="demo">Sample</option>
+          </select>
         </div>
       </div>
 
@@ -315,14 +309,14 @@ export function RunList({
                           borderColor: 'var(--rl-border)',
                           color: 'var(--rl-muted)',
                         }}
-                        className="rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px]"
+                        className="rounded-[2px] border px-1.5 py-0.5 font-mono text-xs"
                       >
                         {run.model}
                       </span>
                       {run.parentRunId && (
                         <span
                           style={{ color: 'var(--rl-accent)' }}
-                          className="tabular-nums font-mono text-[11px]"
+                          className="tabular-nums font-mono text-xs"
                         >
                           fork @{run.forkedFromStepIndex !== null ? run.forkedFromStepIndex + 1 : '?'}
                         </span>
@@ -332,13 +326,13 @@ export function RunList({
                     {run.errorSummary && (
                       <p
                         style={{ color: 'var(--rl-err)' }}
-                        className="mt-1 line-clamp-1 font-mono text-[11px]"
+                        className="mt-1 line-clamp-1 font-mono text-xs"
                       >
                         {run.errorSummary}
                       </p>
                     )}
 
-                    <div className="tabular-nums mt-1.5 flex items-center justify-between font-mono text-[11px] text-[var(--rl-muted)]">
+                    <div className="tabular-nums mt-1.5 flex items-center justify-between font-mono text-xs text-[var(--rl-muted)]">
                       <span className="flex items-center gap-2.5">
                         <span>
                           {run.stepCount} step{run.stepCount === 1 ? '' : 's'}

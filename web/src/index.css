@@ -92,6 +92,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.rl-dialog::backdrop {
+  background-color: rgba(20, 21, 24, 0.72);
+}
+
 @keyframes rl-panel-enter {
   from {
     opacity: 0;

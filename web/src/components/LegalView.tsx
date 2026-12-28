@@ -31,9 +31,8 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
                   : 'Draft Terms of Use (Replaylab AI)'}
               </h1>
               <p style={{ color: 'var(--rl-muted)' }} className="text-xs">
-                Truthful disclosure of what Replaylab (
-                <code className="font-mono text-[11px]">replaylab-ai</code>) stores locally vs
-                forwards to upstream model providers.
+                What Replaylab stores, what it sends, and to whom. This is a draft that a lawyer
+                has not reviewed.
               </p>
             </div>
           </div>
@@ -90,27 +89,40 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
             className="space-y-5 rounded-[3px] border p-5 text-xs leading-relaxed sm:p-6"
           >
             <section className="space-y-1.5">
+              <h2 className="text-sm font-semibold">The Public Demo Website</h2>
+              <p style={{ color: 'var(--rl-muted)' }}>
+                The demo at replaylab-ai.vercel.app only shows made-up sample runs. Its model proxy
+                is turned off, it refuses API keys and imported runs, and it never calls a model.
+                If you change something, your copy is kept in your browser tab and deleted when you
+                close it. The tab sends that copy with each request, and the server does not store
+                it. The demo sets no cookies. Do not type private information into it. Vercel hosts it and handles technical data such
+                as your IP address under its own privacy policy.
+              </p>
+              <p style={{ color: 'var(--rl-muted)' }}>
+                The sections below are about running Replaylab on your own computer.
+              </p>
+            </section>
+
+            <section className="space-y-1.5">
               <h2 className="text-sm font-semibold">1. What is Stored Locally</h2>
               <p style={{ color: 'var(--rl-muted)' }}>
-                By default, <code className="font-mono text-[11px]">@replaylab-ai/server</code>{' '}
-                binds strictly to <code className="font-mono text-[11px]">127.0.0.1</code> and
+                By default, <code className="font-mono text-xs">@replaylab-ai/server</code>{' '}
+                binds strictly to <code className="font-mono text-xs">127.0.0.1</code> and
                 persists proxy traces inside{' '}
-                <code className="font-mono text-[11px]">./data/replaylab.db</code> (or existing
-                legacy <code className="font-mono text-[11px]">./data/rewind.db</code> if present).
+                <code className="font-mono text-xs">./data/replaylab.db</code> (or existing
+                legacy <code className="font-mono text-xs">./data/rewind.db</code> if present).
                 Stored records include HTTP path, timestamps, model identifier, redacted request
                 headers, prompt messages, model completions, tool call payloads, recorded tool stub
                 responses, latency, and token usage.
               </p>
               <p style={{ color: 'var(--rl-muted)' }}>
                 Exported regression specifications are saved to{' '}
-                <code className="font-mono text-[11px]">
+                <code className="font-mono text-xs">
                   .replaylab/tests/*.replaylab-test.json
                 </code>{' '}
-                on your local filesystem when export is enabled (or in ephemeral serverless{' '}
-                <code className="font-mono text-[11px]">/tmp</code> storage during hosted Vercel
-                previews). Your browser stores only your theme preference (
-                <code className="font-mono text-[11px]">replaylab-theme</code>) in{' '}
-                <code className="font-mono text-[11px]">localStorage</code>.
+                on your local filesystem when export is enabled. Your browser stores only your theme preference (
+                <code className="font-mono text-xs">replaylab-theme</code>) in{' '}
+                <code className="font-mono text-xs">localStorage</code>.
               </p>
             </section>
 
@@ -118,19 +130,20 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
               <h2 className="text-sm font-semibold">2. Automatic Secret Redaction</h2>
               <p style={{ color: 'var(--rl-muted)' }}>
                 Before any request header, prompt message, tool output, or exported regression spec
-                is written to SQLite or disk, Replaylab runs{' '}
-                <code className="font-mono text-[11px]">redactObject</code> and{' '}
-                <code className="font-mono text-[11px]">redactString</code>. Known secret headers
-                (<code className="font-mono text-[11px]">authorization</code>,{' '}
-                <code className="font-mono text-[11px]">x-api-key</code>,{' '}
-                <code className="font-mono text-[11px]">proxy-authorization</code>,{' '}
-                <code className="font-mono text-[11px]">cookie</code>,{' '}
-                <code className="font-mono text-[11px]">set-cookie</code>,{' '}
-                <code className="font-mono text-[11px]">x-replaylab-upstream-key</code>) are
+                is written to SQLite or disk, Replaylab masks the secrets it recognises. Known secret headers
+                (<code className="font-mono text-xs">authorization</code>,{' '}
+                <code className="font-mono text-xs">x-api-key</code>,{' '}
+                <code className="font-mono text-xs">proxy-authorization</code>,{' '}
+                <code className="font-mono text-xs">cookie</code>,{' '}
+                <code className="font-mono text-xs">set-cookie</code>,{' '}
+                <code className="font-mono text-xs">x-replaylab-upstream-key</code>) are
                 masked before storage, and common key formats (
-                <code className="font-mono text-[11px]">sk-*</code>,{' '}
-                <code className="font-mono text-[11px]">Bearer *</code>,{' '}
-                <code className="font-mono text-[11px]">ghp_*</code>) are scrubbed.
+                <code className="font-mono text-xs">sk-*</code>,{' '}
+                <code className="font-mono text-xs">Bearer *</code>,{' '}
+                <code className="font-mono text-xs">ghp_*</code>, Stripe, Slack, AWS, Google, and
+                others), card numbers, and fields named like a password or secret are masked too.
+                This cannot catch everything: names, emails, addresses, and unusual secrets stay in
+                the recording.
               </p>
               <p style={{ color: 'var(--rl-muted)' }}>
                 Optional temporary API keys entered in the Replay modal or CI Tests view travel in
@@ -142,19 +155,19 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
               <h2 className="text-sm font-semibold">3. What is Sent Over the Network</h2>
               <p style={{ color: 'var(--rl-muted)' }}>
                 Built-in Sample Failure traces, step inspection, and{' '}
-                <code className="font-mono text-[11px]">--offline</code> regression checks run
+                <code className="font-mono text-xs">--offline</code> regression checks run
                 entirely offline inside your local process with zero outbound network traffic.
               </p>
               <p style={{ color: 'var(--rl-muted)' }}>
                 When your agent sends requests through{' '}
-                <code className="font-mono text-[11px]">POST /v1/chat/completions</code>, when you
+                <code className="font-mono text-xs">POST /v1/chat/completions</code>, when you
                 execute a non-simulated live Replay, or when you trigger{' '}
-                <strong style={{ color: 'var(--rl-ink)' }}>Run Live Against LLM</strong>, Replaylab
+                <strong style={{ color: 'var(--rl-ink)' }}>Run Against Real Model</strong>, Replaylab
                 forwards prompt messages and model parameters to your configured{' '}
-                <code className="font-mono text-[11px]">OPENAI_BASE_URL</code> (default{' '}
-                <code className="font-mono text-[11px]">https://api.openai.com/v1</code>) along
-                with your authorization credentials. Replaylab itself sends zero telemetry, cookies,
-                analytics, or crash reports to the project authors.
+                <code className="font-mono text-xs">OPENAI_BASE_URL</code> (default{' '}
+                <code className="font-mono text-xs">https://api.openai.com/v1</code>) along
+                with your authorization credentials. Replaylab sends no
+                telemetry, analytics, or crash reports to its authors.
               </p>
             </section>
 
@@ -163,8 +176,8 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
               <p style={{ color: 'var(--rl-muted)' }}>
                 You can remove individual runs or tests directly in the UI, or delete the local
                 SQLite database file{' '}
-                <code className="font-mono text-[11px]">./data/replaylab.db</code> and{' '}
-                <code className="font-mono text-[11px]">.replaylab/tests/</code> directory at any
+                <code className="font-mono text-xs">./data/replaylab.db</code> and{' '}
+                <code className="font-mono text-xs">.replaylab/tests/</code> directory at any
                 time.
               </p>
             </section>
@@ -181,7 +194,7 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
             <section className="space-y-1.5">
               <h2 className="text-sm font-semibold">1. License &amp; Local Prototype Status</h2>
               <p style={{ color: 'var(--rl-muted)' }}>
-                Replaylab AI (<code className="font-mono text-[11px]">replaylab-ai</code>) is
+                Replaylab AI (<code className="font-mono text-xs">replaylab-ai</code>) is
                 open-source software licensed under the MIT License and provided as a local-first
                 debugging tool as-is without warranty of any kind. These Terms are a draft intended
                 for local development and internal engineering use.
@@ -192,11 +205,11 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
               <h2 className="text-sm font-semibold">2. Safe Replay Boundary</h2>
               <p style={{ color: 'var(--rl-muted)' }}>
                 Time-travel replay inside Replaylab substitutes recorded{' '}
-                <code className="font-mono text-[11px]">tool_stub</code> responses from SQLite and
+                <code className="font-mono text-xs">tool_stub</code> responses from SQLite and
                 does not invoke your application tool callbacks or external webhooks. However, any
                 non-simulated replay or live regression test run sends prompts to your configured
                 upstream model provider (
-                <code className="font-mono text-[11px]">OPENAI_BASE_URL</code>), incurring normal
+                <code className="font-mono text-xs">OPENAI_BASE_URL</code>), incurring normal
                 provider API usage charges under your own account terms.
               </p>
             </section>
@@ -207,7 +220,7 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
                 While Replaylab automatically redacts standard API key formats and authorization
                 headers, prompt bodies and tool outputs can still contain proprietary business data
                 or custom internal tokens. Review{' '}
-                <code className="font-mono text-[11px]">
+                <code className="font-mono text-xs">
                   .replaylab/tests/*.replaylab-test.json
                 </code>{' '}
                 files before committing them to public repositories.
@@ -217,10 +230,10 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
             <section className="space-y-1.5">
               <h2 className="text-sm font-semibold">4. Network Exposure</h2>
               <p style={{ color: 'var(--rl-muted)' }}>
-                Do not bind <code className="font-mono text-[11px]">@replaylab-ai/server</code> to
-                a public interface (<code className="font-mono text-[11px]">0.0.0.0</code>) on an
-                untrusted network without an authenticating reverse proxy, as trace inspection and
-                local replay endpoints assume single-developer localhost access.
+                Replaylab refuses to listen on a network address unless{' '}
+                <code className="font-mono text-xs">REPLAYLAB_ACCESS_TOKEN</code> is set. Everyone
+                with that token sees every recorded run, so share it only with your team and use
+                HTTPS in front of it.
               </p>
             </section>
           </article>

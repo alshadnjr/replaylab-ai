@@ -1,7 +1,13 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { MAX_REPLAYLAB_BUNDLE_BYTES, type RegressionTestSpec } from '@replaylab-ai/shared';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import {
+  MAX_REPLAYLAB_BUNDLE_BYTES,
+  redactString,
+  type RegressionTestSpec,
+} from '@replaylab-ai/shared';
 import {
   buildExportBundle,
   importUntrustedBundle,
@@ -10,12 +16,93 @@ import {
 } from './bundle.js';
 import { loadConfig } from './config.js';
 import { ReplaylabStore } from './db.js';
-import { loadTestSpecsFromDisk, runRegressionSpec } from './regression.js';
+import { readTestSpecs, runRegressionSpec } from './regression.js';
+import { scopeServerKey } from './upstream.js';
 
 export interface CliResult {
   exitCode: number;
   passed: number;
   failed: number;
+  /** The web server was started, so the process must stay open. */
+  keepRunning?: boolean;
+}
+
+const HELP = `Replaylab AI
+
+Usage:
+  replaylab-ai                      Start the app and open http://127.0.0.1:4100
+  replaylab-ai test [options]       Run your saved tests
+  replaylab-ai export <runId> [--out <filenameWithinDataDir>]
+  replaylab-ai import <bundlePath>
+
+Ways to run tests:
+  --agent "<command>"   Run your real agent. Recorded model replies are played back, so this
+                        needs no API key and fails when the agent behaves differently.
+  --agent "..." --live  Run your real agent against the real model.
+  --live                Send the saved prompt to the real model, without your agent.
+  --offline             Only re-check the saved answer. This cannot notice agent changes.
+
+Test options:
+  --dir <testsDir>          Only use tests from this folder
+  --filter <name>           Only run tests whose name contains this text
+  --upstream <url>          Model server for --live (default: OPENAI_BASE_URL)
+  --timeout <seconds>       Time limit for each agent run (default: 120)
+  --allow-prompt-changes    With --agent, accept changed prompts, models, and tool lists
+  --pass-with-no-tests      Exit with success when there are no tests
+`;
+
+const FAILURE: CliResult = { exitCode: 1, passed: 0, failed: 1 };
+const SUCCESS: CliResult = { exitCode: 0, passed: 0, failed: 0 };
+
+interface TestOptions {
+  live: boolean;
+  offline: boolean;
+  allowPromptChanges: boolean;
+  passWithNoTests: boolean;
+  dir?: string;
+  filter: string;
+  upstream?: string;
+  agent?: string;
+  timeoutMs?: number;
+}
+
+/** Unknown flags are errors: a typo such as `--agnet` must not turn into a passing run. */
+function parseTestOptions(args: string[]): TestOptions {
+  const { values } = parseArgs({
+    args,
+    options: {
+      live: { type: 'boolean', default: false },
+      offline: { type: 'boolean', default: false },
+      'allow-prompt-changes': { type: 'boolean', default: false },
+      'pass-with-no-tests': { type: 'boolean', default: false },
+      dir: { type: 'string' },
+      filter: { type: 'string', default: '' },
+      upstream: { type: 'string' },
+      agent: { type: 'string' },
+      timeout: { type: 'string' },
+    },
+  });
+  if (values.offline && (values.live || values.agent)) {
+    throw new Error('--offline cannot be combined with --live or --agent');
+  }
+  if (values.agent !== undefined && !values.agent.trim()) {
+    throw new Error('--agent needs the command that starts your agent');
+  }
+  const seconds = values.timeout === undefined ? undefined : Number(values.timeout);
+  if (seconds !== undefined && !(seconds > 0)) {
+    throw new Error('--timeout needs a number of seconds above 0');
+  }
+  return {
+    live: values.live,
+    offline: values.offline,
+    allowPromptChanges: values['allow-prompt-changes'],
+    passWithNoTests: values['pass-with-no-tests'],
+    dir: values.dir && path.resolve(process.cwd(), values.dir),
+    filter: values.filter.toLowerCase(),
+    upstream: values.upstream,
+    agent: values.agent,
+    timeoutMs: seconds === undefined ? undefined : seconds * 1000,
+  };
 }
 
 export async function runCli(argv: string[]): Promise<CliResult> {
@@ -23,26 +110,18 @@ export async function runCli(argv: string[]): Promise<CliResult> {
   if (normalizedArgv[0] === '--export') normalizedArgv[0] = 'export';
   if (normalizedArgv[0] === '--import') normalizedArgv[0] = 'import';
 
-  const [command = 'test', ...rest] = normalizedArgv;
-  const config = loadConfig();
+  const [command = 'serve', ...rest] = normalizedArgv;
 
   if (command === '--help' || command === '-h' || command === 'help') {
-    console.log(`Replaylab AI CLI
-
-Usage:
-  replaylab-ai test [--offline | --live] [--dir <testsDir>] [--filter <name>] [--upstream <url>]
-  replaylab-ai export <runId> [--out <filenameWithinDataDir>]
-  replaylab-ai import <bundlePath>
-  replaylab-ai --export <runId> [--out <filenameWithinDataDir>]
-  replaylab-ai --import <bundlePath>
-  replaylab-ai serve
-`);
-    return { exitCode: 0, passed: 0, failed: 0 };
+    console.log(HELP);
+    return SUCCESS;
   }
+
+  const config = loadConfig();
 
   if (command === 'serve') {
     await import('./index.js');
-    return { exitCode: 0, passed: 0, failed: 0 };
+    return { ...SUCCESS, keepRunning: true };
   }
 
   if (command === 'export') {
@@ -126,44 +205,29 @@ Usage:
     return { exitCode: 1, passed: 0, failed: 1 };
   }
 
-  let mode: 'offline' | 'live' = rest.includes('--live') ? 'live' : 'offline';
-  let testsDir = config.testsDir;
-  let filter = '';
-  let upstreamBaseUrl: string | undefined;
-  let explicitDir = false;
-
-  for (let i = 0; i < rest.length; i += 1) {
-    const arg = rest[i];
-    if (arg === '--offline') mode = 'offline';
-    else if (arg === '--live') mode = 'live';
-    else if (arg === '--dir' && rest[i + 1]) {
-      testsDir = path.resolve(process.cwd(), rest[i + 1]);
-      explicitDir = true;
-      i += 1;
-    } else if (arg === '--filter' && rest[i + 1]) {
-      filter = rest[i + 1].toLowerCase();
-      i += 1;
-    } else if (arg === '--upstream' && rest[i + 1]) {
-      upstreamBaseUrl = rest[i + 1];
-      i += 1;
-    }
+  let options: TestOptions;
+  try {
+    options = parseTestOptions(rest);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    return FAILURE;
   }
 
-  const bySlug = new Map<string, RegressionTestSpec>();
-  const diskSpecs = loadTestSpecsFromDisk(
+  const testsDir = options.dir ?? config.testsDir;
+  const { specs: diskSpecs, problems } = readTestSpecs([
     testsDir,
-    explicitDir ? undefined : config.legacyTestsDir
-  );
-  for (const diskSpec of diskSpecs) {
-    bySlug.set(diskSpec.slug, diskSpec);
-  }
+    options.dir ? undefined : config.legacyTestsDir,
+  ]);
+  const bySlug = new Map<string, RegressionTestSpec>(diskSpecs.map((s) => [s.slug, s]));
 
   // Load persisted SQLite tests unless --dir explicitly isolates a folder
-  if (!explicitDir && fs.existsSync(config.dbPath)) {
+  if (!options.dir && fs.existsSync(config.dbPath)) {
     const store = new ReplaylabStore(config.dbPath);
     try {
       for (const row of store.listRegressionTests()) {
-        if (!bySlug.has(row.spec.slug)) {
+        // The built-in sample belongs to the demo, not to the user's own agent.
+        const isSample = row.spec.id === 'tst_demo_refund_json';
+        if (!bySlug.has(row.spec.slug) && !(options.agent && isSample)) {
           bySlug.set(row.spec.slug, row.spec);
         }
       }
@@ -172,59 +236,85 @@ Usage:
     }
   }
 
-  let specs = Array.from(bySlug.values());
-  if (filter) {
-    specs = specs.filter(
-      (s) =>
-        s.name.toLowerCase().includes(filter) || s.slug.toLowerCase().includes(filter)
-    );
-  }
+  for (const problem of problems) console.error(`BROKEN TEST FILE  ${problem}`);
+
+  const specs = Array.from(bySlug.values()).filter(
+    (s) =>
+      s.name.toLowerCase().includes(options.filter) ||
+      s.slug.toLowerCase().includes(options.filter)
+  );
 
   if (specs.length === 0) {
-    console.log(`No Replaylab AI regression tests found in ${testsDir}.`);
-    return { exitCode: 0, passed: 0, failed: 0 };
+    const ok = options.passWithNoTests && problems.length === 0;
+    console.log(
+      `No matching tests found in ${testsDir}.${
+        ok ? '' : ' Add --pass-with-no-tests if that is expected.'
+      }`
+    );
+    return ok ? SUCCESS : { exitCode: 1, passed: 0, failed: problems.length };
   }
 
-  console.log(`Running ${specs.length} Replaylab AI regression test(s) [${mode} mode]...\n`);
+  const mode = options.agent ? 'agent' : options.live ? 'live' : 'offline';
+  const label = {
+    agent: options.live ? 'your agent, real model' : 'your agent, recorded model replies',
+    live: 'saved prompt, real model',
+    offline: 'saved answers only',
+  }[mode];
+  console.log(`Running ${specs.length} test(s): ${label}\n`);
   let passed = 0;
-  let failed = 0;
+  let failed = problems.length;
 
   for (const spec of specs) {
     const result = await runRegressionSpec(spec, {
       mode,
-      config,
-      upstreamBaseUrl,
+      config: scopeServerKey(config, options.upstream),
+      upstreamBaseUrl: options.upstream,
+      ...(options.agent
+        ? {
+            agent: {
+              command: options.agent,
+              live: options.live,
+              timeoutMs: options.timeoutMs,
+              allowPromptChanges: options.allowPromptChanges,
+            },
+          }
+        : {}),
     });
 
-    if (result.passed) {
-      passed += 1;
-      console.log(`PASS  ${result.name} (${result.slug})`);
-    } else {
-      failed += 1;
-      console.log(`FAIL  ${result.name} (${result.slug})`);
-    }
+    if (result.passed) passed += 1;
+    else failed += 1;
+    console.log(`${result.passed ? 'PASS' : 'FAIL'}  ${result.name} (${result.slug})`);
+    for (const problem of result.problems) console.log(`      [x]  ${problem}`);
     for (const a of result.assertions) {
       console.log(`      ${a.passed ? '[ok]' : '[x] '} ${a.type}: ${a.message}`);
+    }
+    if (!result.passed && result.commandOutput?.trim()) {
+      const lines = redactString(result.commandOutput).trim().split('\n').slice(-15);
+      console.log(`      Agent output:\n${lines.map((l) => `        ${l}`).join('\n')}`);
     }
   }
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
-  return {
-    exitCode: failed > 0 ? 1 : 0,
-    passed,
-    failed,
-  };
+  if (mode === 'offline') {
+    console.log(
+      'Note: this only re-checked saved answers. Use --agent "<command>" to test your real agent.'
+    );
+  }
+  return { exitCode: failed > 0 ? 1 : 0, passed, failed };
 }
 
+// npm starts this file through a link named after the command, so compare the real paths.
 const isEntrypoint =
-  process.argv[1] &&
-  (process.argv[1].endsWith('cli.js') || process.argv[1].endsWith('cli.ts'));
+  process.argv[1] !== undefined &&
+  fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 
 if (isEntrypoint) {
   runCli(process.argv.slice(2))
-    .then((r) => process.exit(r.exitCode))
+    .then((r) => {
+      if (!r.keepRunning) process.exit(r.exitCode);
+    })
     .catch((err) => {
-      console.error(err);
+      console.error(err instanceof Error ? err.message : err);
       process.exit(1);
     });
 }

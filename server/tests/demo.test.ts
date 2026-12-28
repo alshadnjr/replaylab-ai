@@ -45,22 +45,44 @@ test('Demo mode seeds labelled sample failures, redacts tokens, and supports sim
       false
     );
 
-    // Offline simulated replay works with zero API keys
-    const simRes = await fetch(`${srv.url}/api/runs/demo_refund_json_fail/replay`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fromStepIndex: 2,
-        simulateDemoFix: true,
-      }),
-    });
-    assert.equal(simRes.status, 200);
-    const cmp = (await simRes.json()) as {
-      replayedRun: { status: string };
-      replayedOutputText: string;
+    // The offline sample only shows a fix for the edit it was written for
+    const refundMessages = refundDetail.steps[2].requestBody.messages;
+    const simulate = async (systemPrompt?: string) => {
+      const res = await fetch(`${srv.url}/api/runs/demo_refund_json_fail/replay`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fromStepIndex: 2,
+          simulateDemoFix: true,
+          ...(systemPrompt
+            ? {
+                editedMessages: [
+                  { role: 'system', content: systemPrompt },
+                  ...refundMessages.slice(1),
+                ],
+              }
+            : {}),
+        }),
+      });
+      assert.equal(res.status, 200);
+      return (await res.json()) as {
+        replayedRun: { status: string };
+        replayedOutputText: string;
+        simulation: { fixApplied: boolean; note: string };
+      };
     };
-    assert.equal(cmp.replayedRun.status, 'completed');
-    assert.doesNotThrow(() => JSON.parse(cmp.replayedOutputText));
+
+    const fixed = await simulate('You are a refund agent. Reply only with valid JSON.');
+    assert.equal(fixed.replayedRun.status, 'completed');
+    assert.equal(fixed.simulation.fixApplied, true);
+    assert.doesNotThrow(() => JSON.parse(fixed.replayedOutputText));
+
+    for (const prompt of [undefined, 'Reply only with the word banana.']) {
+      const same = await simulate(prompt);
+      assert.equal(same.replayedRun.status, 'failed');
+      assert.equal(same.simulation.fixApplied, false);
+      assert.match(same.simulation.note, /valid JSON/);
+    }
 
     // Clear demo endpoint removes demo runs cleanly
     const clearRes = await fetch(`${srv.url}/api/demo/clear`, { method: 'POST' });

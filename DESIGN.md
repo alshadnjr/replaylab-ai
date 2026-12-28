@@ -50,7 +50,7 @@ Two neutral themes with **no pure `#FFFFFF`**, **no pitch `#000000`**, **no purp
 
 ## 3. Typography & Geometry
 
-- **Sans:** `'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif` (minimum `11px` functional labels, sentence case)
+- **Sans:** `'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif` (minimum `13px`, sentence case)
 - **Mono:** `'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace` (`font-variant-numeric: tabular-nums` on durations, token counts, step indices, HTTP status codes)
 - **Corner Radius Scale:** Strictly sharp `2px` to `4px` (`2px` badges/bars/indicators, `3px` buttons/inputs/rows, `4px` panels/modals). Zero pill buttons or soft rounded cards.
 - **Borders & Elevation:** `1px` solid hairline borders only. Zero drop shadows, zero translucent blur (`liquid glass`), zero gradients.

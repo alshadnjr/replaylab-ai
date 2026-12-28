@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Flask, Plus, Trash, X } from '@phosphor-icons/react';
 import type { AssertionRule, AssertionType, ChatMessage, RunDetail } from '@replaylab-ai/shared';
 import { normalizeBoundedNumber, normalizeModelName } from '@replaylab-ai/shared';
 import { replaylabApi } from '../api';
+import { Modal } from './Modal';
 
 interface SaveTestModalProps {
   detail: RunDetail;
@@ -11,6 +12,8 @@ interface SaveTestModalProps {
   overrideRunName?: string;
   overrideMessages?: ChatMessage[];
   overrideModel?: string;
+  overrideOutput?: string;
+  publicDemo: boolean;
   onClose: () => void;
   onSaved: (slug: string, exportedPath: string | null) => void;
 }
@@ -32,6 +35,8 @@ export function SaveTestModal({
   overrideRunName,
   overrideMessages,
   overrideModel,
+  overrideOutput,
+  publicDemo,
   onClose,
   onSaved,
 }: SaveTestModalProps) {
@@ -48,21 +53,16 @@ export function SaveTestModal({
   const [description, setDescription] = useState(
     `CI regression check generated from ${targetRunId} (step ${stepIndex + 1})`
   );
-  const [exportToDisk, setExportToDisk] = useState(true);
+  const [exportToDisk, setExportToDisk] = useState(!publicDemo);
+  const isFailedOriginal = !overrideRunId && detail.run.status === 'failed';
+  // Only suggest a JSON check for agents that answer in JSON.
+  const looksLikeJson = /[{[]/.test(overrideOutput ?? anchorStep?.assistantText ?? '');
   const [assertions, setAssertions] = useState<AssertionRule[]>([
     { id: 'rule_1', type: 'status_ok' },
-    { id: 'rule_2', type: 'json_valid' },
+    ...(looksLikeJson ? [{ id: 'rule_2', type: 'json_valid' as const }] : []),
   ]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const addRule = () => {
     setAssertions((prev) => [
@@ -85,6 +85,15 @@ export function SaveTestModal({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const blank = assertions.find(
+      (r) =>
+        ['contains_text', 'not_contains_text', 'tool_called'].includes(r.type) &&
+        !String(r.value ?? '').trim()
+    );
+    if (blank) {
+      setError('One check has no value. Fill it in or remove it.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -119,13 +128,7 @@ export function SaveTestModal({
   };
 
   return (
-    <div
-      style={{ backgroundColor: 'rgba(20, 21, 24, 0.72)' }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="save-test-title"
-    >
+    <Modal labelledBy="save-test-title" onClose={onClose}>
       <form
         onSubmit={handleSave}
         style={{
@@ -157,6 +160,12 @@ export function SaveTestModal({
         </div>
 
         <div className="space-y-4 overflow-y-auto p-5">
+          {isFailedOriginal && (
+            <p className="rounded-[3px] border border-[var(--rl-warn)] bg-[var(--rl-warn-soft)] px-3 py-2 text-xs">
+              This run failed, so its test may fail too. To save the fixed behaviour, use Replay
+              first and save the result.
+            </p>
+          )}
           <label htmlFor="save-test-name" className="block">
             <span style={{ color: 'var(--rl-muted)' }} className="mb-1 block text-xs font-medium">
               Test Name
@@ -165,7 +174,7 @@ export function SaveTestModal({
               id="save-test-name"
               name="testName"
               required
-              autoFocus
+              data-autofocus
               value={name}
               onChange={(e) => setName(e.target.value)}
               style={{
@@ -208,7 +217,7 @@ export function SaveTestModal({
                   backgroundColor: 'var(--rl-surface)',
                   color: 'var(--rl-ink)',
                 }}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-[3px] border px-3 text-[11px] font-medium"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-[3px] border px-3 text-xs font-medium"
               >
                 <Plus size={12} aria-hidden="true" />
                 <span>Add Assertion</span>
@@ -299,13 +308,14 @@ export function SaveTestModal({
           </div>
 
           <label
+            hidden={publicDemo}
             htmlFor="save-test-export"
             style={{
               borderColor: 'var(--rl-border)',
               backgroundColor: 'var(--rl-surface)',
               color: 'var(--rl-ink)',
             }}
-            className="flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-[3px] border p-3 text-xs"
+            className="min-h-[44px] cursor-pointer items-start gap-2.5 rounded-[3px] border p-3 text-xs [&:not([hidden])]:flex"
           >
             <input
               id="save-test-export"
@@ -318,16 +328,16 @@ export function SaveTestModal({
             />
             <span>
               Export redacted test spec to{' '}
-              <code style={{ color: 'var(--rl-accent)' }} className="font-mono text-[11px]">
+              <code style={{ color: 'var(--rl-accent)' }} className="font-mono text-xs">
                 .replaylab/tests/*.replaylab-test.json
               </code>{' '}
-              so CLI (<code>npx replaylab-ai test</code>) and GitHub Actions CI run it
-              automatically.
+              so you can commit it and run it in CI.
             </span>
           </label>
 
           {error && (
             <div
+              role="alert"
               style={{
                 borderColor: 'var(--rl-err)',
                 backgroundColor: 'var(--rl-err-soft)',
@@ -369,6 +379,6 @@ export function SaveTestModal({
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

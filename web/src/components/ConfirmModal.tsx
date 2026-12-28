@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Warning, X } from '@phosphor-icons/react';
+import { Modal } from './Modal';
 
 interface ConfirmModalProps {
   title: string;
@@ -20,23 +21,8 @@ export function ConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [busy, onCancel]);
-
   return (
-    <div
-      style={{ backgroundColor: 'rgba(20, 21, 24, 0.72)' }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-modal-title"
-      aria-describedby="confirm-modal-desc"
-    >
+    <Modal labelledBy="confirm-modal-title" describedBy="confirm-modal-desc" onClose={onCancel}>
       <div
         style={{
           borderColor: 'var(--rl-border-strong)',
@@ -77,7 +63,7 @@ export function ConfirmModal({
         >
           <button
             type="button"
-            autoFocus
+            data-autofocus
             disabled={busy}
             onClick={onCancel}
             style={{
@@ -104,6 +90,6 @@ export function ConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

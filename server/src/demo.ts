@@ -8,7 +8,173 @@ export function seedDemoData(
 ): { seededRuns: number; seededTests: number } {
   store.clearDemoRuns();
 
-  // 1. Truncated JSON from Refund Support Agent
+  // Infinite retry loop trace
+  const triageRun = store.createRun({
+    id: 'demo_triage_retry_loop',
+    name: '[Sample] Repo Triage Bot: Duplicate Tool Retry Loop',
+    source: 'demo',
+    model: 'gpt-4o-mini',
+    tags: ['sample', 'loop', 'token-waste'],
+  });
+
+  store.appendStep({
+    runId: triageRun.id,
+    stepIndex: 0,
+    kind: 'llm',
+    model: 'gpt-4o-mini',
+    statusCode: 200,
+    latencyMs: 390,
+    promptTokens: 410,
+    completionTokens: 19,
+    totalTokens: 429,
+    requestHeaders: {},
+    requestBody: {
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: 'Inspect production config and diagnose startup crash.' },
+        { role: 'user', content: 'Check config.production.json for missing keys.' },
+      ],
+    },
+    responseBody: null,
+    assistantText: null,
+    toolCalls: [
+      {
+        id: 'call_read_1',
+        type: 'function',
+        function: { name: 'read_file', arguments: '{"path":"config.production.json"}' },
+      },
+    ],
+  });
+
+  store.appendStep({
+    runId: triageRun.id,
+    stepIndex: 1,
+    kind: 'tool_stub',
+    model: 'gpt-4o-mini',
+    statusCode: 200,
+    latencyMs: 0,
+    promptTokens: 0,
+    completionTokens: 0,
+    totalTokens: 0,
+    requestHeaders: {},
+    requestBody: { model: 'gpt-4o-mini', messages: [] },
+    responseBody: null,
+    assistantText: null,
+    toolCalls: [],
+    toolResultName: 'read_file',
+    toolResultContent: 'ENOENT: no such file or directory, open "config.production.json"',
+  });
+
+  store.appendStep({
+    runId: triageRun.id,
+    stepIndex: 2,
+    kind: 'error',
+    model: 'gpt-4o-mini',
+    statusCode: 429,
+    latencyMs: 1120,
+    promptTokens: 7820,
+    completionTokens: 42,
+    totalTokens: 7862,
+    requestHeaders: {},
+    requestBody: {
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: 'Inspect production config and diagnose startup crash.' },
+        { role: 'user', content: 'Check config.production.json for missing keys.' },
+        {
+          role: 'tool',
+          tool_call_id: 'call_read_1',
+          name: 'read_file',
+          content: 'ENOENT: no such file or directory, open "config.production.json"',
+        },
+      ],
+    },
+    responseBody: null,
+    assistantText: null,
+    toolCalls: [
+      {
+        id: 'call_read_2',
+        type: 'function',
+        function: { name: 'read_file', arguments: '{"path":"config.production.json"}' },
+      },
+    ],
+    errorMessage:
+      'Agent loop aborted: repeated identical read_file("config.production.json") after ENOENT',
+  });
+
+  // Upstream HTTP 504 timeout
+  const timeoutRun = store.createRun({
+    id: 'demo_research_timeout',
+    name: '[Sample] Research Synthesizer: Upstream Timeout',
+    source: 'demo',
+    model: 'gpt-4o',
+    tags: ['sample', 'timeout'],
+  });
+
+  store.appendStep({
+    runId: timeoutRun.id,
+    stepIndex: 0,
+    kind: 'error',
+    model: 'gpt-4o',
+    statusCode: 504,
+    latencyMs: 14200,
+    promptTokens: 16400,
+    completionTokens: 0,
+    totalTokens: 16400,
+    requestHeaders: {},
+    requestBody: {
+      model: 'gpt-4o',
+      messages: [
+        { role: 'system', content: 'Synthesize full quarter customer logs into a table.' },
+        { role: 'user', content: 'Process attached 16k-token dump without chunking.' },
+      ],
+    },
+    responseBody: { error: { message: 'Gateway Timeout after 14200ms' } },
+    assistantText: null,
+    toolCalls: [],
+    errorMessage: 'HTTP 504 Gateway Timeout: context window prompt exceeded upstream latency budget',
+  });
+
+  // Clean completed baseline run for comparison
+  const healthyRun = store.createRun({
+    id: 'demo_sql_guard_ok',
+    name: '[Sample] Read-Only SQL Assistant: Healthy Run',
+    source: 'demo',
+    model: 'gpt-4o-mini',
+    tags: ['sample', 'healthy'],
+  });
+
+  store.appendStep({
+    runId: healthyRun.id,
+    stepIndex: 0,
+    kind: 'llm',
+    model: 'gpt-4o-mini',
+    statusCode: 200,
+    latencyMs: 280,
+    promptTokens: 120,
+    completionTokens: 28,
+    totalTokens: 148,
+    requestHeaders: {},
+    requestBody: {
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: 'Generate strictly SELECT-only SQLite queries as JSON.' },
+        { role: 'user', content: 'Count failed agent runs in the last 24 hours.' },
+      ],
+    },
+    responseBody: null,
+    assistantText: JSON.stringify(
+      {
+        sql: "SELECT COUNT(*) AS failed_runs FROM runs WHERE status = 'failed';",
+        readOnly: true,
+      },
+      null,
+      2
+    ),
+    toolCalls: [],
+  });
+
+  // Truncated JSON from the refund agent. It is created last so that it opens first.
   const refundRun = store.createRun({
     id: 'demo_refund_json_fail',
     name: '[Sample] Refund Support Agent: Truncated JSON',
@@ -140,172 +306,6 @@ export function seedDemoData(
     toolCalls: [],
     errorMessage:
       'Downstream JSON.parse failed: truncated JSON response missing closing fields & braces',
-  });
-
-  // 2. Infinite retry loop trace
-  const triageRun = store.createRun({
-    id: 'demo_triage_retry_loop',
-    name: '[Sample] Repo Triage Bot: Duplicate Tool Retry Loop',
-    source: 'demo',
-    model: 'gpt-4o-mini',
-    tags: ['sample', 'loop', 'token-waste'],
-  });
-
-  store.appendStep({
-    runId: triageRun.id,
-    stepIndex: 0,
-    kind: 'llm',
-    model: 'gpt-4o-mini',
-    statusCode: 200,
-    latencyMs: 390,
-    promptTokens: 410,
-    completionTokens: 19,
-    totalTokens: 429,
-    requestHeaders: {},
-    requestBody: {
-      model: 'gpt-4o-mini',
-      messages: [
-        { role: 'system', content: 'Inspect production config and diagnose startup crash.' },
-        { role: 'user', content: 'Check config.production.json for missing keys.' },
-      ],
-    },
-    responseBody: null,
-    assistantText: null,
-    toolCalls: [
-      {
-        id: 'call_read_1',
-        type: 'function',
-        function: { name: 'read_file', arguments: '{"path":"config.production.json"}' },
-      },
-    ],
-  });
-
-  store.appendStep({
-    runId: triageRun.id,
-    stepIndex: 1,
-    kind: 'tool_stub',
-    model: 'gpt-4o-mini',
-    statusCode: 200,
-    latencyMs: 0,
-    promptTokens: 0,
-    completionTokens: 0,
-    totalTokens: 0,
-    requestHeaders: {},
-    requestBody: { model: 'gpt-4o-mini', messages: [] },
-    responseBody: null,
-    assistantText: null,
-    toolCalls: [],
-    toolResultName: 'read_file',
-    toolResultContent: 'ENOENT: no such file or directory, open "config.production.json"',
-  });
-
-  store.appendStep({
-    runId: triageRun.id,
-    stepIndex: 2,
-    kind: 'error',
-    model: 'gpt-4o-mini',
-    statusCode: 429,
-    latencyMs: 1120,
-    promptTokens: 7820,
-    completionTokens: 42,
-    totalTokens: 7862,
-    requestHeaders: {},
-    requestBody: {
-      model: 'gpt-4o-mini',
-      messages: [
-        { role: 'system', content: 'Inspect production config and diagnose startup crash.' },
-        { role: 'user', content: 'Check config.production.json for missing keys.' },
-        {
-          role: 'tool',
-          tool_call_id: 'call_read_1',
-          name: 'read_file',
-          content: 'ENOENT: no such file or directory, open "config.production.json"',
-        },
-      ],
-    },
-    responseBody: null,
-    assistantText: null,
-    toolCalls: [
-      {
-        id: 'call_read_2',
-        type: 'function',
-        function: { name: 'read_file', arguments: '{"path":"config.production.json"}' },
-      },
-    ],
-    errorMessage:
-      'Agent loop aborted: repeated identical read_file("config.production.json") after ENOENT',
-  });
-
-  // 3. Upstream HTTP 504 timeout
-  const timeoutRun = store.createRun({
-    id: 'demo_research_timeout',
-    name: '[Sample] Research Synthesizer: Upstream Timeout',
-    source: 'demo',
-    model: 'gpt-4o',
-    tags: ['sample', 'timeout'],
-  });
-
-  store.appendStep({
-    runId: timeoutRun.id,
-    stepIndex: 0,
-    kind: 'error',
-    model: 'gpt-4o',
-    statusCode: 504,
-    latencyMs: 14200,
-    promptTokens: 16400,
-    completionTokens: 0,
-    totalTokens: 16400,
-    requestHeaders: {},
-    requestBody: {
-      model: 'gpt-4o',
-      messages: [
-        { role: 'system', content: 'Synthesize full quarter customer logs into a table.' },
-        { role: 'user', content: 'Process attached 16k-token dump without chunking.' },
-      ],
-    },
-    responseBody: { error: { message: 'Gateway Timeout after 14200ms' } },
-    assistantText: null,
-    toolCalls: [],
-    errorMessage: 'HTTP 504 Gateway Timeout: context window prompt exceeded upstream latency budget',
-  });
-
-  // 4. Clean completed baseline run for comparison
-  const healthyRun = store.createRun({
-    id: 'demo_sql_guard_ok',
-    name: '[Sample] Read-Only SQL Assistant: Healthy Run',
-    source: 'demo',
-    model: 'gpt-4o-mini',
-    tags: ['sample', 'healthy'],
-  });
-
-  store.appendStep({
-    runId: healthyRun.id,
-    stepIndex: 0,
-    kind: 'llm',
-    model: 'gpt-4o-mini',
-    statusCode: 200,
-    latencyMs: 280,
-    promptTokens: 120,
-    completionTokens: 28,
-    totalTokens: 148,
-    requestHeaders: {},
-    requestBody: {
-      model: 'gpt-4o-mini',
-      messages: [
-        { role: 'system', content: 'Generate strictly SELECT-only SQLite queries as JSON.' },
-        { role: 'user', content: 'Count failed agent runs in the last 24 hours.' },
-      ],
-    },
-    responseBody: null,
-    assistantText: JSON.stringify(
-      {
-        sql: "SELECT COUNT(*) AS failed_runs FROM runs WHERE status = 'failed';",
-        readOnly: true,
-      },
-      null,
-      2
-    ),
-    toolCalls: [],
   });
 
   let seededTests = 0;
