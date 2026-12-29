@@ -101,6 +101,12 @@ function collectInitialStubs(detail: RunDetail): EditableToolStub[] {
   return Array.from(byName.values());
 }
 
+const showAnswer = (marker: HTMLElement | null) => {
+  if (marker && marker.getBoundingClientRect().top > window.innerHeight / 2) {
+    marker.scrollIntoView({ block: 'start' });
+  }
+};
+
 export function ReplayModal({
   detail,
   fromStepIndex,
@@ -225,7 +231,7 @@ export function ReplayModal({
           </button>
         </div>
 
-        <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-2">
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-y-auto lg:grid-cols-2">
           <div
             style={{
               borderColor: 'var(--rl-border)',
@@ -645,6 +651,8 @@ export function ReplayModal({
               </div>
             ) : (
               <>
+                {/* On a phone the answer starts below the form, so bring it into view. */}
+                <span ref={showAnswer} />
                 {comparison.simulation && (
                   <p
                     className={`rounded-ctl border px-3 py-2 text-xs ${
@@ -704,7 +712,7 @@ export function ReplayModal({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span style={{ color: 'var(--rl-muted)' }} className="text-xs font-medium">
                     Output Diff
                   </span>
@@ -809,7 +817,7 @@ export function ReplayModal({
                 )}
 
                 {diffMode === 'split' ? (
-                  <div className="grid flex-1 gap-3 sm:grid-cols-2">
+                  <div className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
                     <div
                       style={{
                         borderColor: 'var(--rl-err)',
