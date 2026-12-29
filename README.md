@@ -13,7 +13,7 @@ Replaylab records your AI agent, lets you fix the step that broke, and keeps it 
 [![License: MIT](https://img.shields.io/badge/License-MIT-7c3aed.svg)](LICENSE)
 [![Node.js 22.5+](https://img.shields.io/badge/node-22.5%2B-0891b2.svg)](package.json)
 
-[**Live demo**](https://replaylab-ai.vercel.app) · [Quickstart](#quickstart) · [Test in CI](#test-your-real-agent-in-ci) · [Security](#security-and-privacy) · [Contributing](#contributing)
+[**Live demo**](https://alshadnjr.github.io/replaylab-ai/) · [Quickstart](#quickstart) · [Test in CI](#test-your-real-agent-in-ci) · [Security](#security-and-privacy) · [Contributing](#contributing)
 
 <br>
 

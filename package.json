@@ -9,7 +9,7 @@
     "type": "git",
     "url": "git+https://github.com/alshadnjr/replaylab-ai.git"
   },
-  "homepage": "https://replaylab-ai.vercel.app",
+  "homepage": "https://alshadnjr.github.io/replaylab-ai/",
   "bugs": {
     "url": "https://github.com/alshadnjr/replaylab-ai/issues"
   },
@@ -35,6 +35,7 @@
     "test:regressions": "npm run build -w shared && npm run build -w server && node server/dist/cli.js test --offline",
     "typecheck": "npm run build -w shared && npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w web",
     "lint": "eslint shared/src server/src server/tests web/src scripts examples",
+    "build:demo": "npm run build -w shared && npm run build:demo -w web",
     "build:package": "npm run build && node scripts/build-package.mjs",
     "test:example": "npm run build -w shared && npm run build -w server && node server/dist/cli.js test --dir examples/refund-agent/tests --agent \"node examples/refund-agent/agent.mjs\""
   },
