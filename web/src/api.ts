@@ -1,3 +1,4 @@
+import { startDemoServer } from './demo-server';
 import type {
   AgentRun,
   AssertionResult,
@@ -66,8 +67,14 @@ function fetchFromDemo(url: string, init?: RequestInit): Promise<Response> {
   });
 }
 
+/** True on GitHub Pages, where the demo answers its own requests inside the page. */
+export const IS_BROWSER_DEMO = import.meta.env.MODE === 'demo';
+const inPageServer = startDemoServer?.();
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await (isPublicDemo ? fetchFromDemo(url, init) : fetch(url, init));
+  const res = inPageServer
+    ? await (await inPageServer)(url, init)
+    : await (isPublicDemo ? fetchFromDemo(url, init) : fetch(url, init));
   const text = await res.text();
   let parsed: unknown = null;
   try {
@@ -102,6 +109,7 @@ export const replaylabApi = {
 
   getHealth: async () => {
     const health = await requestJson<HealthResponse>('/api/health');
+    if (inPageServer) return health;
     isPublicDemo = Boolean(health.publicDemo);
     if (!isPublicDemo) saveDemoState(null);
     return health;

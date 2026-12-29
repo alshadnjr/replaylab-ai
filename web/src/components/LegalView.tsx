@@ -91,12 +91,12 @@ export function LegalView({ mode, onModeChange, onBackToRuns }: LegalViewProps) 
             <section className="space-y-1.5">
               <h2 className="text-sm font-semibold">The Public Demo Website</h2>
               <p style={{ color: 'var(--rl-muted)' }}>
-                The demo at replaylab-ai.vercel.app only shows made-up sample runs. Its model proxy
-                is turned off, it refuses API keys and imported runs, and it never calls a model.
-                If you change something, your copy is kept in your browser tab and deleted when you
-                close it. The tab sends that copy with each request, and the server does not store
-                it. The demo sets no cookies. Do not type private information into it. Vercel hosts it and handles technical data such
-                as your IP address under its own privacy policy.
+                The demo at alshadnjr.github.io/replaylab-ai runs only inside your browser and shows
+                made-up sample runs. It has no model proxy, it refuses API keys and imported runs,
+                and it never calls a model. What you type or change is not sent anywhere. Your copy
+                stays in your browser tab and is deleted when you close it. The demo sets no
+                cookies. GitHub hosts the page and handles technical data such as your IP address
+                under its own privacy policy.
               </p>
               <p style={{ color: 'var(--rl-muted)' }}>
                 The sections below are about running Replaylab on your own computer.

@@ -33,10 +33,6 @@ export function createApp(config: ReplaylabConfig, customStore?: ReplaylabStore)
     'http://localhost:4101',
     `http://${config.host}:${config.port}`,
     `http://localhost:${config.port}`,
-    ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
-    ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
-      : []),
   ];
 
   app.use(

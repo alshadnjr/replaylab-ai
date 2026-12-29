@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentRun, ChatMessage, ReplayComparison, RunDetail } from '@replaylab-ai/shared';
 import { normalizeSearchQuery } from '@replaylab-ai/shared';
-import { LoginRequiredError, replaylabApi, type RegressionTestListItem } from './api';
+import { IS_BROWSER_DEMO, LoginRequiredError, replaylabApi, type RegressionTestListItem } from './api';
 import { CommandPalette, type Command } from './components/CommandPalette';
 import { ConfirmModal } from './components/ConfirmModal';
 import { HeaderBar } from './components/HeaderBar';
@@ -52,8 +52,7 @@ export default function App() {
   const [demoLoading, setDemoLoading] = useState(false);
   const [tests, setTests] = useState<RegressionTestListItem[]>([]);
   const [loadingTests, setLoadingTests] = useState(false);
-  // A copy on Vercel is always the demo, so its notice is there from the first paint.
-  const [publicDemo, setPublicDemo] = useState(() => location.hostname.endsWith('.vercel.app'));
+  const [publicDemo, setPublicDemo] = useState(IS_BROWSER_DEMO);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -87,9 +86,12 @@ export default function App() {
     localStorage.setItem('replaylab-runs-view', runsView);
   }, [runsView]);
 
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const showToast = useCallback((kind: 'ok' | 'err', text: string) => {
+    // An older message's timer must not hide this one.
+    clearTimeout(toastTimer.current);
     setToast({ kind, text });
-    setTimeout(() => setToast(null), 3500);
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
   }, []);
 
   const latestRunsRequest = useRef(0);
@@ -189,6 +191,8 @@ export default function App() {
   }, []);
 
   const selectedUpdatedAt = runs.find((r) => r.id === selectedRunId)?.updatedAt;
+  // A deleted run stays selected for a moment, until the next one is chosen.
+  const isSelectedGone = runsLoaded && !runs.some((r) => r.id === selectedRunId);
   const shownRunId = useRef<string | null>(null);
 
   useEffect(() => {
@@ -196,6 +200,7 @@ export default function App() {
       setDetail(null);
       return;
     }
+    if (isSelectedGone) return;
     let active = true;
     const isUpdate = shownRunId.current === selectedRunId;
     if (!isUpdate) setLoadingDetail(true);
@@ -218,7 +223,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [selectedRunId, selectedUpdatedAt, showToast]);
+  }, [selectedRunId, selectedUpdatedAt, isSelectedGone, showToast]);
 
   const stepsCount = detail?.steps.length ?? 0;
 

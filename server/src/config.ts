@@ -41,7 +41,7 @@ export function assertSafeBinding(config: ReplaylabConfig): void {
 }
 
 function isServerlessRuntime(): boolean {
-  return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  return Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
 }
 
 function resolveDefaultDbPath(serverless: boolean): string {
