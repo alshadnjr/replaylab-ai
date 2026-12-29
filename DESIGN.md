@@ -6,62 +6,42 @@
 
 ---
 
-## 1. Design Direction & Skill Synthesis
+## 1. Direction
 
-- **Research (`ui-ux-pro-max`):** Dense App Shell (`density 8/10`) optimized for scan speed, tabular numbers, clear keyboard hierarchy, and light/dark accessibility contrast (`>= 4.5:1`).
-- **Direction (`frontend-design`):** Disciplined monochrome engineering workbench inspired by the structural hierarchy of Linear, Sentry, Raycast, and Stripe Docs (no copied layouts or branding). Run timeline, diff comparison, and "Turn failed run into CI test" control lead every screen.
-- **Overview (`design-taste-frontend`, overview surface):** Direct hero headline ("Turn a failed agent run into a CI test."), immediate action buttons (`Open Debugger`, `Load Sample Failures`), setup commands, and factual competitor matrix (zero 3-card grids, zero pricing tiers, zero fake testimonials, zero gradient bloat).
-- **Polish & Audits (`impeccable`, `hallmark`, `unslop`, `web-design-guidelines`, `ponytail`):** Full keyboard navigation (`j`, `k`, `r`, `t`, `/`, `Esc`), `focus-visible` outlines, skeleton loaders during async fetches, `tabular-nums` alignment, minimum `44x44px` interactive hit targets, destructive confirmations, Postel input normalization, and responsive collapse below `1024px`.
+**Idea:** a failed run is a crumpled page. Replaylab smooths it out until it is a clean test. The landing page shows exactly that: a crumpled sheet in the hero, then three sheets that get smoother from Record to Replay to Test.
+
+The landing page carries the drama. The working screens are quiet: the same paper lies underneath, and flat panels hold the work.
 
 ---
 
 ## 2. Surfaces & Color Tokens
 
-Two neutral themes with **no pure `#FFFFFF`**, **no pitch `#000000`**, **no purple hues**, and **one restrained steel-blue accent**.
+**Palette, Midnight Neon:** `#0F172A`, `#7C3AED`, `#22D3EE`, `#A78BFA`, `#EDE9FE`. All tokens are in `web/src/index.css`.
 
-### Off-White Theme (Light)
-- Canvas: `#F6F5F1`
-- Panel / Sidebar: `#EFECE6`
-- Elevated Surface / Code Box: `#FAF9F5`
-- Hover Row Fill: `#E8E4DC`
-- Hairline Border: `#DDD8CE`
-- Strong Border: `#C5BFB2`
-- Primary Ink: `#18191D`
-- Secondary Ink: `#5A5D66`
-- Accent (Restrained Steel Blue): `#275799` (hover `#1F477E`, subtle fill `#E6EEF8`)
-
-### Charcoal Theme (Dark)
-- Canvas: `#141518`
-- Panel / Sidebar: `#1A1C21`
-- Elevated Surface / Code Box: `#21242A`
-- Hover Row Fill: `#272B33`
-- Hairline Border: `#2D3038`
-- Strong Border: `#3E424D`
-- Primary Ink: `#ECECE8`
-- Secondary Ink: `#9699A2`
-- Accent (Restrained Steel Blue): `#5C8EE0` (hover `#73A0EB`, subtle fill `#1D2738`)
-
-### Muted Status Indicators (Text & Full `1px` Borders Only, No Left Stripes)
-- Completed / Pass: `#237451` (light) / `#5BA886` (dark)
-- Failed / Error: `#B2413B` (light) / `#D46D67` (dark)
-- Sample / Simulated Notice: `#8F6118` (light) / `#C99A4E` (dark)
+- **Violet `#7C3AED`:** the one main action on a screen. Nothing else is filled with it.
+- **Cyan `#22D3EE`:** live signals only, such as keyboard focus and time bars.
+- **Lavender `#A78BFA`:** links and the chosen item in the dark theme. The light theme uses `#6D28D9` for contrast.
+- **Themes:** dark first (midnight paper), and light (lavender paper). A sheet on the landing page always has the opposite colour of the desk.
+- **Paper:** `web/src/assets/paper-dark.webp` and `paper-light.webp`, one repeating tile each. Text on paper must reach 4.5:1 against the real pixels, creases included.
+- **Status:** green for completed, red for failed, amber for samples. Always with a word, never colour alone.
+- **Logo:** an R folded from one strip of paper. Its hole is a rewind arrow. Files: `docs/logo-light.svg`, `docs/logo-dark.svg`, `web/public/favicon.svg`.
 
 ---
 
 ## 3. Typography & Geometry
 
-- **Sans:** `'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif` (minimum `13px`, sentence case)
-- **Mono:** `'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace` (`font-variant-numeric: tabular-nums` on durations, token counts, step indices, HTTP status codes)
-- **Corner Radius Scale:** Strictly sharp `2px` to `4px` (`2px` badges/bars/indicators, `3px` buttons/inputs/rows, `4px` panels/modals). Zero pill buttons or soft rounded cards.
-- **Borders & Elevation:** `1px` solid hairline borders only. Zero drop shadows, zero translucent blur (`liquid glass`), zero gradients.
-- **Icons:** `@phosphor-icons/react` (`14px` to `16px` crisp stroke icons). Zero Lucide icons and zero emojis.
+- **Sans:** IBM Plex Sans. Steps: 13, 14, 16, 20, 28, 44, and the hero title. 13px is the smallest.
+- **Mono:** IBM Plex Mono for ids, counts, times, and code, with `tabular-nums`.
+- **Corners:** 6px badges, 9px controls, 14px panels, round filter chips, and nearly square paper sheets.
+- **Shadows:** only under paper sheets, because they lie on a desk. Panels use 1px borders.
+- **Icons:** `@phosphor-icons/react`. No emojis.
 
 ---
 
 ## 4. UX Laws Applied
 
-1. **Fitts's Law & Hit Targets:** Primary actions (`Turn into CI Test`, `Run Replay`, `Open Traces Debugger`, `Save CI Regression Test`) are prominent (`min-height: 44px`), placed next to their relevant trace/diff context. Every interactive control (`button`, `input`, `select`, nav tab, filter pill, close/delete/copy button) enforces a minimum **`44x44px`** clickable/touch target (`min-h-[44px] min-w-[44px]`).
-2. **Hick's Law:** Limit primary choices per screen: `Overview` drives directly to `Traces` or `Load Sample Failures`; `Traces` separates inspect (`Trace View` default) from secondary raw JSON/redacted headers behind progressive-disclosure tabs; `Replay` defaults demo fixes sensibly while keeping custom API key overrides collapsed cleanly.
+1. **Fitts's Law & Hit Targets:** Primary actions (`Turn into CI Test`, `Run Replay`, `Open a failed run`, `Save CI Regression Test`) are prominent (`min-height: 44px`), placed next to their relevant trace/diff context. Every interactive control (`button`, `input`, `select`, nav tab, filter pill, close/delete/copy button) enforces a minimum **`44x44px`** clickable/touch target (`min-h-[44px] min-w-[44px]`).
+2. **Hick's Law:** Limit primary choices per screen: `Overview` drives directly to `Runs` or the setup guide; `Runs` separates inspect (`Messages` default) from secondary raw JSON/redacted headers behind progressive-disclosure tabs; `Replay` defaults demo fixes sensibly while keeping custom API key overrides collapsed cleanly.
 3. **Miller's Law:** Group filters (`Status` separated from `Source` by a hairline), timeline steps (capped summary rows), and modal fields into small labelled sections (`Target Model & Temperature`, `Messages`, `Temporary Key`; `Metadata`, `Assertions`, `CI Export`).
 4. **Doherty Threshold:** Show structural skeleton loaders (`role="status" aria-busy="true"`) on initial `RunList`, `RunTimeline`, `StepInspector`, and `TestsView` fetches, plus immediate inline busy states (`Replaying...`, `Saving...`, `Checking...`) on mutations.
 5. **Postel's Law:** Inputs trim surrounding whitespace, strip pasted quotes and accidental `Bearer ` prefixes on temporary API keys, handle messy numeric strings safely without `NaN` propagation, and normalize search/filter queries while API schemas (`zod`) validate and emit strict normalized JSON.
@@ -70,12 +50,10 @@ Two neutral themes with **no pure `#FFFFFF`**, **no pitch `#000000`**, **no purp
 
 ---
 
-## 5. Restrained Motion Rules (`120-200ms` Ease-In-Out)
+## 5. Motion Rules
 
-Motion follows `NEVER USE` constraints strictly (zero hover animations, zero bouncy springs, zero animated arrows, zero `transition: all`):
-
-- **Hover & Focus:** Instant background, border, and ink switches on hover and `:focus-visible` (`2px solid var(--rl-accent)`).
-- **Pose-to-Pose Key States:** Every view defines explicit `empty`, `loading` (static skeleton), `error`, and `success` states before transitions.
-- **Staging the Focus (`rl-panel-enter`):** Modal dialogs (`ReplayModal`, `SaveTestModal`, `ConfirmModal`) and main views enter via a `160ms` `cubic-bezier(0.4, 0, 0.2, 1)` (`ease-in-out`) opacity + `4px` settle animation (`<= 200ms`), drawing attention cleanly to newly opened panels.
-- **Secondary Follow-Through (`rl-toast-enter`):** Transient status toasts enter smoothly over `150ms` `ease-in-out`.
-- **Reduced Motion Fallback:** `@media (prefers-reduced-motion: reduce)` disables all keyframe animations (`animation: none !important; transition-duration: 0.01ms !important;`).
+- Only `transform` and `opacity` move. 120 to 250ms for actions, up to 600ms for the landing page and the logo.
+- The hero sheet lands once. The three step sheets stack while you scroll.
+- The tab marker slides, buttons press in slightly, and dialogs and messages settle into place.
+- Scroll motion uses CSS scroll timelines. Browsers without them show the final state.
+- `prefers-reduced-motion: reduce` turns all motion off.

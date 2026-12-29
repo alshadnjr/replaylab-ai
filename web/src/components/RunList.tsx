@@ -1,354 +1,144 @@
-import React, { useRef } from 'react';
-import {
-  ArrowsClockwise,
-  Database,
-  MagnifyingGlass,
-  Terminal,
-  UploadSimple,
-  Warning,
-} from '@phosphor-icons/react';
-import { MAX_REPLAYLAB_BUNDLE_BYTES, type AgentRun } from '@replaylab-ai/shared';
+import React from 'react';
+import { Warning } from '@phosphor-icons/react';
+import type { AgentRun } from '@replaylab-ai/shared';
 import { RunSourceBadge, RunStatusBadge } from './StatusBadges';
 
 interface RunListProps {
   runs: AgentRun[];
+  hasAnyRuns: boolean;
   selectedRunId: string | null;
   onSelectRun: (runId: string) => void;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
-  statusFilter: string;
-  onStatusFilterChange: (s: string) => void;
-  sourceFilter: string;
-  onSourceFilterChange: (s: string) => void;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  onOpenSetup: () => void;
   onLoadDemo: () => void;
-  onImportBundle: (payload: unknown) => Promise<void>;
-  onImportError: (message: string) => void;
-  searchInputRef: React.RefObject<HTMLInputElement | null>;
-  publicDemo: boolean;
+  demoLoading: boolean;
 }
 
-function formatTime(iso: string): string {
+export function formatTime(iso: string): string {
   const date = new Date(iso);
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const today = date.toDateString() === new Date().toDateString();
+  return today
+    ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
-export function RunList({
-  runs,
-  selectedRunId,
-  onSelectRun,
-  searchQuery,
-  onSearchChange,
-  statusFilter,
-  onStatusFilterChange,
-  sourceFilter,
-  onSourceFilterChange,
+export function formatDuration(ms: number): string {
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+}
+
+/** Sample runs carry a "Sample" badge already. */
+export function displayName(run: AgentRun): string {
+  return run.source === 'demo' ? run.name.replace(/^\[Sample\]\s*/, '') : run.name;
+}
+
+/** What to show instead of runs: loading, an error, no runs yet, or no match. */
+export function RunsPlaceholder({
+  hasAnyRuns,
   loading,
   error,
   onRetry,
+  onOpenSetup,
   onLoadDemo,
-  onImportBundle,
-  onImportError,
-  searchInputRef,
-  publicDemo,
-}: RunListProps) {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  demoLoading,
+}: Omit<RunListProps, 'runs' | 'selectedRunId' | 'onSelectRun'>) {
+  if (loading && !hasAnyRuns) {
+    return (
+      <div className="space-y-5 p-4" role="status" aria-busy="true" aria-label="Loading runs">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="space-y-2.5">
+            <div className="h-3.5 w-3/4 rounded-chip bg-[var(--rl-hover)]" />
+            <div className="h-3 w-2/5 rounded-chip bg-[var(--rl-hover)]" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div role="alert" className="m-4 text-sm">
+        <div className="flex items-center gap-2 font-semibold text-[var(--rl-err)]">
+          <Warning size={16} aria-hidden="true" />
+          Runs could not be loaded
+        </div>
+        <p className="mt-1 text-[var(--rl-muted)]">{error}</p>
+        <button type="button" onClick={onRetry} className="btn mt-3">
+          Try again
+        </button>
+      </div>
+    );
+  }
+  if (hasAnyRuns) {
+    return (
+      <p className="p-4 text-sm text-[var(--rl-muted)]">
+        No run matches these filters. Clear them to see every run.
+      </p>
+    );
+  }
+  return (
+    <div className="p-4 text-sm">
+      <p className="text-base font-semibold">No runs yet</p>
+      <p className="mt-1 text-[var(--rl-muted)]">
+        Connect your agent and its next run appears here by itself.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={onOpenSetup} className="btn btn-primary">
+          Connect my agent
+        </button>
+        <button type="button" onClick={onLoadDemo} disabled={demoLoading} className="btn">
+          {demoLoading ? 'Loading...' : 'Load samples'}
+        </button>
+      </div>
+    </div>
+  );
+}
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (file.size > MAX_REPLAYLAB_BUNDLE_BYTES) {
-      onImportError(
-        `Bundle "${file.name}" exceeds ${Math.round(MAX_REPLAYLAB_BUNDLE_BYTES / (1024 * 1024))} MB limit.`
-      );
-      return;
-    }
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as unknown;
-      await onImportBundle(parsed);
-    } catch (err) {
-      onImportError(err instanceof Error ? err.message : 'Invalid .replaylab-bundle.json file');
-    }
-  };
+export function RunList({ runs, selectedRunId, onSelectRun, ...placeholder }: RunListProps) {
+  if (runs.length === 0 || placeholder.error) return <RunsPlaceholder {...placeholder} />;
 
   return (
-    <aside
-      aria-label="Captured agent runs"
-      style={{
-        backgroundColor: 'var(--rl-surface)',
-        borderColor: 'var(--rl-border)',
-      }}
-      className="flex max-h-[62vh] w-full flex-col border-b lg:h-full lg:max-h-none lg:w-[340px] lg:max-w-[360px] lg:shrink-0 lg:border-b-0 lg:border-r"
-    >
-      <div
-        style={{ borderColor: 'var(--rl-border)' }}
-        className="space-y-2 border-b p-3"
-      >
-        <div className="flex items-center justify-between gap-1">
-          <h2 className="tabular-nums text-xs font-medium text-[var(--rl-muted)]">
-            Runs ({runs.length})
-          </h2>
-          <div className="flex items-center gap-1">
-            <input
-              ref={fileInputRef}
-              id="run-bundle-import"
-              name="runBundleImport"
-              type="file"
-              accept=".json,.replaylab-bundle.json,application/json"
-              onChange={(e) => void handleFileChange(e)}
-              className="hidden"
-              aria-label="Choose .replaylab-bundle.json file to import"
-            />
+    <ul className="space-y-0.5 p-2">
+      {runs.map((run) => {
+        const selected = run.id === selectedRunId;
+        return (
+          <li key={run.id}>
             <button
               type="button"
-              hidden={publicDemo}
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Import bundle"
-              className="min-h-[44px] min-w-[44px] items-center [&:not([hidden])]:inline-flex justify-center gap-1 rounded-[2px] px-2.5 text-xs text-[var(--rl-muted)] hover:bg-[var(--rl-hover)] hover:text-[var(--rl-ink)]"
+              onClick={() => onSelectRun(run.id)}
+              aria-current={selected ? 'true' : undefined}
+              className={`rl-row w-full rounded-ctl px-3 py-3 text-left ${
+                selected ? 'bg-[var(--rl-accent-soft)]' : 'hover:bg-[var(--rl-hover)]'
+              }`}
             >
-              <UploadSimple size={12} aria-hidden="true" />
-              <span>Import</span>
+              <span className="flex items-start justify-between gap-3">
+                <span className="line-clamp-2 text-sm font-medium">{displayName(run)}</span>
+                <span className="shrink-0 font-mono text-xs leading-[1.375rem] tabular-nums text-[var(--rl-muted)]">
+                  {formatTime(run.updatedAt)}
+                </span>
+              </span>
+              {run.errorSummary && (
+                <span className="mt-1 line-clamp-1 text-xs text-[var(--rl-err)]">
+                  {run.errorSummary}
+                </span>
+              )}
+              <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[var(--rl-muted)]">
+                <RunStatusBadge status={run.status} />
+                <RunSourceBadge source={run.source} />
+                <span className="font-mono tabular-nums">
+                  {run.stepCount} {run.stepCount === 1 ? 'step' : 'steps'}
+                </span>
+                <span className="font-mono tabular-nums">{formatDuration(run.totalLatencyMs)}</span>
+                {run.parentRunId && (
+                  <span>
+                    from step {run.forkedFromStepIndex !== null ? run.forkedFromStepIndex + 1 : '?'}
+                  </span>
+                )}
+              </span>
             </button>
-            <button
-              type="button"
-              onClick={onRetry}
-              aria-label="Refresh runs"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-[2px] px-2.5 text-xs text-[var(--rl-muted)] hover:bg-[var(--rl-hover)] hover:text-[var(--rl-ink)]"
-            >
-              <ArrowsClockwise size={12} aria-hidden="true" />
-              <span>Refresh</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="relative">
-          <MagnifyingGlass
-            size={14}
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--rl-muted)]"
-            aria-hidden="true"
-          />
-          <input
-            ref={searchInputRef}
-            id="run-search"
-            name="runSearch"
-            type="search"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Filter runs (/)"
-            aria-label="Search captured runs"
-            style={{
-              backgroundColor: 'var(--rl-bg)',
-              borderColor: 'var(--rl-border)',
-              color: 'var(--rl-ink)',
-            }}
-            className="min-h-[44px] w-full rounded-[3px] border py-2 pl-8 pr-2.5 text-xs placeholder:text-[var(--rl-muted)] focus:border-[var(--rl-accent)]"
-          />
-        </div>
-
-        <div role="group" aria-label="Filter runs" className="flex items-center gap-1">
-          {(['all', 'failed', 'completed'] as const).map((status) => {
-            const active = statusFilter === status;
-            return (
-              <button
-                key={status}
-                type="button"
-                aria-pressed={active}
-                                onClick={() => onStatusFilterChange(status)}
-                style={{
-                  backgroundColor: active ? 'var(--rl-accent-soft)' : 'var(--rl-bg)',
-                  borderColor: active ? 'var(--rl-accent)' : 'var(--rl-border)',
-                  color: active ? 'var(--rl-accent)' : 'var(--rl-muted)',
-                }}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] border px-2.5 text-xs capitalize hover:text-[var(--rl-ink)]"
-              >
-                {status}
-              </button>
-            );
-          })}
-          <select
-            id="run-source"
-            value={sourceFilter}
-            onChange={(e) => onSourceFilterChange(e.target.value)}
-            aria-label="Filter by source"
-            className="min-h-[44px] min-w-0 flex-1 rounded-[2px] border border-[var(--rl-border)] bg-[var(--rl-bg)] px-1.5 text-xs text-[var(--rl-ink)]"
-          >
-            <option value="all">Any source</option>
-            <option value="proxy">Recorded</option>
-            <option value="replay">Replay</option>
-            <option value="imported">Imported</option>
-            <option value="demo">Sample</option>
-          </select>
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto">
-        {loading && runs.length === 0 ? (
-          <div className="space-y-2 p-2.5" role="status" aria-busy="true" aria-label="Loading runs">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                style={{
-                  backgroundColor: 'var(--rl-elevated)',
-                  borderColor: 'var(--rl-border)',
-                }}
-                className="space-y-2 rounded-[3px] border p-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div
-                    style={{ backgroundColor: 'var(--rl-hover)' }}
-                    className="h-3 w-44 rounded-[2px]"
-                  />
-                  <div
-                    style={{ backgroundColor: 'var(--rl-hover)' }}
-                    className="h-3 w-14 rounded-[2px]"
-                  />
-                </div>
-                <div
-                  style={{ backgroundColor: 'var(--rl-hover)' }}
-                  className="h-2.5 w-28 rounded-[2px]"
-                />
-                <div
-                  style={{ backgroundColor: 'var(--rl-hover)' }}
-                  className="h-2 w-36 rounded-[2px]"
-                />
-              </div>
-            ))}
-          </div>
-        ) : error ? (
-          <div
-            style={{
-              backgroundColor: 'var(--rl-err-soft)',
-              borderColor: 'var(--rl-err)',
-              color: 'var(--rl-err)',
-            }}
-            className="m-2.5 rounded-[3px] border p-3 text-xs"
-          >
-            <div className="flex items-center gap-1.5 font-semibold">
-              <Warning size={14} aria-hidden="true" />
-              <span>Failed to load traces</span>
-            </div>
-            <p className="mt-1">{error}</p>
-            <button
-              type="button"
-              onClick={onRetry}
-              style={{
-                backgroundColor: 'var(--rl-err)',
-                color: 'var(--rl-bg)',
-              }}
-              className="mt-2 min-h-[44px] min-w-[44px] rounded-[3px] px-3 py-2 font-medium"
-            >
-              Retry
-            </button>
-          </div>
-        ) : runs.length === 0 ? (
-          <div
-            style={{
-              backgroundColor: 'var(--rl-elevated)',
-              borderColor: 'var(--rl-border-strong)',
-            }}
-            className="m-2.5 rounded-[3px] border border-dashed p-4 text-xs"
-          >
-            <div className="flex items-center gap-1.5 font-semibold text-[var(--rl-ink)]">
-              <Terminal size={14} style={{ color: 'var(--rl-accent)' }} aria-hidden="true" />
-              <span>No runs match current filters</span>
-            </div>
-            <p className="mt-1.5 leading-relaxed text-[var(--rl-muted)]">
-              Point any OpenAI client <code className="font-mono">baseURL</code> to{' '}
-              <code className="font-mono text-[var(--rl-ink)]">http://127.0.0.1:4100/v1</code> or
-              load sample agent failures.
-            </p>
-            <button
-              type="button"
-              onClick={onLoadDemo}
-              style={{
-                backgroundColor: 'var(--rl-accent)',
-                color: 'var(--rl-accent-ink)',
-              }}
-              className="mt-3 inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium hover:bg-[var(--rl-accent-hover)]"
-            >
-              <Database size={13} aria-hidden="true" />
-              <span>Load Sample Failures</span>
-            </button>
-          </div>
-        ) : (
-          <ul className="divide-y divide-[var(--rl-border)]">
-            {runs.map((run) => {
-              const selected = run.id === selectedRunId;
-              return (
-                <li key={run.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectRun(run.id)}
-                    aria-current={selected ? 'true' : undefined}
-                    style={{
-                      backgroundColor: selected ? 'var(--rl-elevated)' : 'transparent',
-                    }}
-                    className="w-full px-3 py-2.5 text-left hover:bg-[var(--rl-hover)]"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span
-                        style={{
-                          color: selected ? 'var(--rl-accent)' : 'var(--rl-ink)',
-                        }}
-                        className="line-clamp-1 text-xs font-semibold"
-                      >
-                        {run.name}
-                      </span>
-                      <RunStatusBadge status={run.status} />
-                    </div>
-
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <RunSourceBadge source={run.source} />
-                      <span
-                        style={{
-                          backgroundColor: 'var(--rl-bg)',
-                          borderColor: 'var(--rl-border)',
-                          color: 'var(--rl-muted)',
-                        }}
-                        className="rounded-[2px] border px-1.5 py-0.5 font-mono text-xs"
-                      >
-                        {run.model}
-                      </span>
-                      {run.parentRunId && (
-                        <span
-                          style={{ color: 'var(--rl-accent)' }}
-                          className="tabular-nums font-mono text-xs"
-                        >
-                          fork @{run.forkedFromStepIndex !== null ? run.forkedFromStepIndex + 1 : '?'}
-                        </span>
-                      )}
-                    </div>
-
-                    {run.errorSummary && (
-                      <p
-                        style={{ color: 'var(--rl-err)' }}
-                        className="mt-1 line-clamp-1 font-mono text-xs"
-                      >
-                        {run.errorSummary}
-                      </p>
-                    )}
-
-                    <div className="tabular-nums mt-1.5 flex items-center justify-between font-mono text-xs text-[var(--rl-muted)]">
-                      <span className="flex items-center gap-2.5">
-                        <span>
-                          {run.stepCount} step{run.stepCount === 1 ? '' : 's'}
-                        </span>
-                        <span>{run.totalTokens} tok</span>
-                        <span>{run.totalLatencyMs}ms</span>
-                      </span>
-                      <span>{formatTime(run.updatedAt)}</span>
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-    </aside>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

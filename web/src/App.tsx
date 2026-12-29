@@ -2,47 +2,61 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentRun, ChatMessage, ReplayComparison, RunDetail } from '@replaylab-ai/shared';
 import { normalizeSearchQuery } from '@replaylab-ai/shared';
 import { LoginRequiredError, replaylabApi, type RegressionTestListItem } from './api';
+import { CommandPalette, type Command } from './components/CommandPalette';
 import { ConfirmModal } from './components/ConfirmModal';
 import { HeaderBar } from './components/HeaderBar';
 import { LegalView } from './components/LegalView';
 import { LoginView } from './components/LoginView';
 import { OverviewView } from './components/OverviewView';
 import { ReplayModal } from './components/ReplayModal';
-import { RunList } from './components/RunList';
+import { matchesFilter, NO_FILTER, RunFilters, type RunFilter } from './components/RunFilters';
+import { displayName, RunList, RunsPlaceholder } from './components/RunList';
+import { RunsOverview } from './components/RunsOverview';
 import { RunTimeline } from './components/RunTimeline';
+import { RunToolbar, type RunsView } from './components/RunToolbar';
 import { SaveTestModal } from './components/SaveTestModal';
+import { SetupGuide } from './components/SetupGuide';
 import { StepInspector } from './components/StepInspector';
 import { TestsView } from './components/TestsView';
-import { REPOSITORY_URL } from './links';
 import { formatRoute, parseRoute, type AppTab } from './route';
 
 const REFRESH_MS = 3000;
+/** The server returns at most this many runs, so beyond it the server must do the filtering. */
+const SERVER_RUN_LIMIT = 200;
 
 export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     const saved =
       localStorage.getItem('replaylab-theme') || localStorage.getItem('rewind-theme');
     if (saved === 'light' || saved === 'dark') return saved;
-    return 'light';
+    return 'dark';
   });
   const [activeTab, setActiveTab] = useState<AppTab>(() => parseRoute(location.hash).tab);
-  const [runs, setRuns] = useState<AgentRun[]>([]);
+  const [allRuns, setAllRuns] = useState<AgentRun[]>([]);
+  const [serverFilteredRuns, setServerFilteredRuns] = useState<AgentRun[] | null>(null);
+  const [runsLoaded, setRunsLoaded] = useState(false);
+  const [runsView, setRunsView] = useState<RunsView>(() => {
+    const saved = localStorage.getItem('replaylab-runs-view');
+    return saved === 'table' || saved === 'board' ? saved : 'list';
+  });
   const [selectedRunId, setSelectedRunId] = useState<string | null>(
     () => parseRoute(location.hash).runId
   );
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [selectedStepIndex, setSelectedStepIndex] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [sourceFilter, setSourceFilter] = useState('all');
+  const [filter, setFilter] = useState<RunFilter>(NO_FILTER);
   const [loadingRuns, setLoadingRuns] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [runsError, setRunsError] = useState<string | null>(null);
   const [demoLoading, setDemoLoading] = useState(false);
   const [tests, setTests] = useState<RegressionTestListItem[]>([]);
   const [loadingTests, setLoadingTests] = useState(false);
-  const [publicDemo, setPublicDemo] = useState(false);
+  // A copy on Vercel is always the demo, so its notice is there from the first paint.
+  const [publicDemo, setPublicDemo] = useState(() => location.hostname.endsWith('.vercel.app'));
   const [needsLogin, setNeedsLogin] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
   const [replayStepIndex, setReplayStepIndex] = useState<number | null>(null);
   const [saveTestTarget, setSaveTestTarget] = useState<{
     stepIndex: number;
@@ -69,6 +83,10 @@ export default function App() {
     localStorage.setItem('replaylab-theme', theme);
   }, [theme]);
 
+  useEffect(() => {
+    localStorage.setItem('replaylab-runs-view', runsView);
+  }, [runsView]);
+
   const showToast = useCallback((kind: 'ok' | 'err', text: string) => {
     setToast({ kind, text });
     setTimeout(() => setToast(null), 3500);
@@ -82,20 +100,17 @@ export default function App() {
       setRunsError(null);
     }
     try {
-      const res = await replaylabApi.listRuns({
-        status: statusFilter,
-        source: sourceFilter,
-        q: normalizeSearchQuery(searchQuery),
-      });
+      const q = normalizeSearchQuery(searchQuery);
+      const res = await replaylabApi.listRuns({ q });
+      const isCut = 
+        res.runs.length >= SERVER_RUN_LIMIT && (filter.status !== 'all' || filter.source !== 'all');
+      const filtered = isCut ? await replaylabApi.listRuns({ ...filter, q }) : null;
       // A slow answer to an older search must not replace newer results.
       if (request !== latestRunsRequest.current) return;
       setRunsError(null);
-      setRuns(res.runs);
-      setSelectedRunId((prev) => {
-        if (prev && res.runs.some((r) => r.id === prev)) return prev;
-        // Failures are what people come here for, so open one first.
-        return (res.runs.find((r) => r.status === 'failed') ?? res.runs[0])?.id ?? null;
-      });
+      setAllRuns(res.runs);
+      setServerFilteredRuns(filtered?.runs ?? null);
+      setRunsLoaded(true);
     } catch (err) {
       if (request !== latestRunsRequest.current) return;
       if (err instanceof LoginRequiredError) setNeedsLogin(true);
@@ -103,7 +118,21 @@ export default function App() {
     } finally {
       if (request === latestRunsRequest.current) setLoadingRuns(false);
     }
-  }, [statusFilter, sourceFilter, searchQuery]);
+  }, [filter, searchQuery]);
+
+  const runs = useMemo(
+    () => (serverFilteredRuns ?? allRuns).filter((run) => matchesFilter(run, filter)),
+    [serverFilteredRuns, allRuns, filter]
+  );
+
+  useEffect(() => {
+    if (!runsLoaded) return;
+    setSelectedRunId((prev) => {
+      if (prev && runs.some((r) => r.id === prev)) return prev;
+      // Failures are what people come here for, so open one first.
+      return (runs.find((r) => r.status === 'failed') ?? runs[0])?.id ?? null;
+    });
+  }, [runs, runsLoaded]);
 
   const fetchTests = useCallback(async () => {
     setLoadingTests(true);
@@ -131,12 +160,12 @@ export default function App() {
 
   // New agent runs appear by themselves. The public demo records nothing, so it stays still.
   useEffect(() => {
-    if (publicDemo || needsLogin || activeTab !== 'runs') return;
+    if (publicDemo || needsLogin || (activeTab !== 'runs' && !setupOpen)) return;
     const timer = setInterval(() => {
       if (!document.hidden) void fetchRuns({ quiet: true });
     }, REFRESH_MS);
     return () => clearInterval(timer);
-  }, [publicDemo, needsLogin, activeTab, fetchRuns]);
+  }, [publicDemo, needsLogin, activeTab, setupOpen, fetchRuns]);
 
   // Keep the address in step with the page. Only a tab change adds a Back entry.
   useEffect(() => {
@@ -201,9 +230,14 @@ export default function App() {
         target?.tagName === 'TEXTAREA' ||
         target?.tagName === 'SELECT';
 
-      // Leave browser shortcuts such as Ctrl+R alone, and do nothing behind a dialog.
+      if (document.querySelector('dialog[open]')) return;
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
+      // Leave browser shortcuts such as Ctrl+R alone.
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (confirmAction || replayStepIndex !== null || saveTestTarget !== null) return;
 
       if (e.key === '/' && !inInput) {
         e.preventDefault();
@@ -215,22 +249,31 @@ export default function App() {
 
       if (e.key === 't') {
         setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-      } else if ((e.key === 'j' || e.key === 'ArrowDown') && stepsCount > 0 && activeTab === 'runs') {
+      } else if (activeTab !== 'runs') {
+        return;
+      } else if (e.key === 'J' || e.key === 'K' || (runsView !== 'list' && /^[jk]$/.test(e.key))) {
+        e.preventDefault();
+        const move = e.key.toLowerCase() === 'j' ? 1 : -1;
+        const index = runs.findIndex((r) => r.id === selectedRunId) + move;
+        setSelectedRunId(runs[Math.max(0, Math.min(runs.length - 1, index))]?.id ?? null);
+      } else if (runsView !== 'list') {
+        if (e.key === 'Enter' && target === document.body && selectedRunId) setRunsView('list');
+      } else if ((e.key === 'j' || e.key === 'ArrowDown') && stepsCount > 0) {
         e.preventDefault();
         setSelectedStepIndex((i) => Math.min(stepsCount - 1, i + 1));
-      } else if ((e.key === 'k' || e.key === 'ArrowUp') && stepsCount > 0 && activeTab === 'runs') {
+      } else if ((e.key === 'k' || e.key === 'ArrowUp') && stepsCount > 0) {
         e.preventDefault();
         setSelectedStepIndex((i) => Math.max(0, i - 1));
-      } else if (e.key === 'r' && detail && activeTab === 'runs') {
+      } else if (e.key === 'r' && detail) {
         e.preventDefault();
         setReplayStepIndex(selectedStepIndex);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stepsCount, detail, replayStepIndex, saveTestTarget, selectedStepIndex, activeTab, confirmAction]);
+  }, [stepsCount, detail, selectedStepIndex, activeTab, runs, runsView, selectedRunId]);
 
-  const hasDemoRuns = useMemo(() => runs.some((r) => r.source === 'demo'), [runs]);
+  const hasDemoRuns = useMemo(() => allRuns.some((r) => r.source === 'demo'), [allRuns]);
   const selectedStep = detail?.steps.find((s) => s.stepIndex === selectedStepIndex) ?? detail?.steps[0];
   const proxyBaseUrl =
     publicDemo
@@ -275,7 +318,7 @@ export default function App() {
         setDemoLoading(true);
         try {
           await replaylabApi.clearDemo();
-          showToast('ok', 'Cleared sample failure traces');
+          showToast('ok', 'Cleared the sample runs');
           await fetchRuns();
         } finally {
           setDemoLoading(false);
@@ -290,8 +333,8 @@ export default function App() {
   }, [confirmAction, fetchRuns, fetchTests, showToast]);
 
   const handleReplayComplete = useCallback(
-    async (comparison: ReplayComparison) => {
-      showToast('ok', `Forked replay run ${comparison.replayedRun.id}`);
+    async (_comparison: ReplayComparison) => {
+      showToast('ok', 'Replay saved as a new run');
       await fetchRuns();
     },
     [fetchRuns, showToast]
@@ -302,7 +345,7 @@ export default function App() {
     try {
       const res = await replaylabApi.seedDemo();
       await Promise.all([fetchRuns(), fetchTests()]);
-      showToast('ok', `Loaded ${res.seededRuns} labelled sample failure runs`);
+      showToast('ok', `Loaded ${res.seededRuns} sample runs`);
     } catch (err) {
       showToast('err', err instanceof Error ? err.message : 'Failed to load sample failures');
     } finally {
@@ -339,13 +382,91 @@ export default function App() {
         const imported = await replaylabApi.importRun(payload);
         await fetchRuns();
         setSelectedRunId(imported.run.id);
-        showToast('ok', `Imported trace ${imported.run.id} (${imported.steps.length} steps)`);
+        showToast('ok', `Imported run ${imported.run.id} (${imported.steps.length} steps)`);
       } catch (err) {
         showToast('err', err instanceof Error ? err.message : 'Import failed');
       }
     },
     [fetchRuns, showToast]
   );
+
+  const openRun = useCallback((id: string) => {
+    setSelectedRunId(id);
+    setRunsView('list');
+    setActiveTab('runs');
+  }, []);
+
+  const openFailedSample = async () => {
+    if (!allRuns.some((r) => r.status === 'failed')) await handleLoadDemo();
+    setFilter(NO_FILTER);
+    setSearchQuery('');
+    setRunsView('list');
+    setActiveTab('runs');
+  };
+
+  const showRuns = (view: RunsView, status = 'all') => {
+    setFilter({ ...NO_FILTER, status });
+    setRunsView(view);
+    setActiveTab('runs');
+  };
+
+  const buildCommands = (): Command[] => [
+    { id: 'overview', group: 'Go to', label: 'Overview', run: () => setActiveTab('overview') },
+    { id: 'list', group: 'Go to', label: 'Runs as a list', run: () => showRuns('list') },
+    { id: 'table', group: 'Go to', label: 'Runs as a table', run: () => showRuns('table') },
+    { id: 'board', group: 'Go to', label: 'Runs as a board', run: () => showRuns('board') },
+    { id: 'failed', group: 'Go to', label: 'Failed runs only', run: () => showRuns(runsView, 'failed') },
+    { id: 'tests', group: 'Go to', label: 'CI tests', run: () => setActiveTab('tests') },
+    ...(detail
+      ? [
+          {
+            id: 'replay',
+            group: 'Do' as const,
+            label: `Replay from step ${selectedStepIndex + 1}`,
+            hint: 'r',
+            run: () => setReplayStepIndex(selectedStepIndex),
+          },
+          {
+            id: 'save-test',
+            group: 'Do' as const,
+            label: 'Turn this run into a CI test',
+            run: () => setSaveTestTarget({ stepIndex: selectedStepIndex }),
+          },
+          {
+            id: 'export',
+            group: 'Do' as const,
+            label: 'Export this run',
+            run: () => void handleExportRun(detail.run.id),
+          },
+        ]
+      : []),
+    { id: 'setup', group: 'Do', label: 'Set up with my agent', run: () => setSetupOpen(true) },
+    hasDemoRuns
+      ? {
+          id: 'clear-samples',
+          group: 'Do',
+          label: 'Clear sample runs',
+          run: () => setConfirmAction({ kind: 'clear-demo' }),
+        }
+      : { id: 'load-samples', group: 'Do', label: 'Load sample runs', run: () => void handleLoadDemo() },
+    {
+      id: 'theme',
+      group: 'Do',
+      label: `Use the ${theme === 'dark' ? 'light' : 'dark'} theme`,
+      hint: 't',
+      run: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
+    },
+    ...allRuns.map((run) => ({
+      id: `run-${run.id}`,
+      group: 'Runs' as const,
+      label: displayName(run),
+      hint: run.status,
+      run: () => {
+        setFilter(NO_FILTER);
+        openRun(run.id);
+      },
+    })),
+  ];
 
   if (needsLogin) {
     return (
@@ -359,45 +480,56 @@ export default function App() {
     );
   }
 
+  const toolbar = (
+    <RunToolbar
+      view={runsView}
+      onViewChange={setRunsView}
+      publicDemo={publicDemo}
+      onRefresh={() => void fetchRuns()}
+      onImportBundle={handleImportBundle}
+      onImportError={(msg) => showToast('err', msg)}
+    />
+  );
+  const runFilters = (wide: boolean) => (
+    <RunFilters
+      allRuns={allRuns}
+      shownCount={runs.length}
+      filter={filter}
+      onFilterChange={setFilter}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      searchInputRef={searchInputRef}
+      wide={wide}
+    />
+  );
+  const placeholderProps = {
+    hasAnyRuns: allRuns.length > 0 || searchQuery !== '',
+    loading: loadingRuns,
+    error: runsError,
+    onRetry: () => void fetchRuns(),
+    onOpenSetup: () => setSetupOpen(true),
+    onLoadDemo: () => void handleLoadDemo(),
+    demoLoading,
+  };
+
   return (
-    <div
-      style={{
-        backgroundColor: 'var(--rl-bg)',
-        color: 'var(--rl-ink)',
-      }}
-      className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden"
-    >
+    <div className="rl-desk flex min-h-screen flex-col text-[var(--rl-ink)] lg:h-screen lg:overflow-hidden">
       <HeaderBar
         activeTab={activeTab}
         onTabChange={setActiveTab}
         testCount={tests.length}
-        hasDemoRuns={hasDemoRuns}
-        demoLoading={demoLoading}
-        onLoadDemo={() => void handleLoadDemo()}
-        onClearDemo={() => setConfirmAction({ kind: 'clear-demo' })}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onOpenPalette={() => setPaletteOpen(true)}
+        onOpenSetup={() => setSetupOpen(true)}
         proxyBaseUrl={proxyBaseUrl}
         publicDemo={publicDemo}
       />
 
       {publicDemo && (
-        <p
-          style={{
-            borderColor: 'var(--rl-border)',
-            backgroundColor: 'var(--rl-accent-soft)',
-          }}
-          className="border-b px-4 py-2 text-xs"
-        >
-          <strong>Public demo with sample data.</strong> Nothing here calls a model or takes API
-          keys, and your changes stay in this browser tab.{' '}
-          <a
-            href={`${REPOSITORY_URL}#quickstart`}
-            className="inline-block font-medium text-[var(--rl-accent)] underline"
-          >
-            Run Replaylab on your computer
-          </a>{' '}
-          to record your own agents.
+        <p className="border-b border-[var(--rl-border)] bg-[var(--rl-accent-soft)] px-4 py-2 text-xs sm:px-5">
+          <strong className="font-semibold">This is a demo with sample data.</strong> It calls no
+          model and takes no API keys. Your changes stay in this browser tab.
         </p>
       )}
 
@@ -418,34 +550,32 @@ export default function App() {
                   color: 'var(--rl-err)',
                 }
           }
-          className="rl-toast-enter fixed bottom-4 right-4 z-50 rounded-[3px] border px-3.5 py-2 font-mono text-xs font-medium"
+          className="rl-toast-enter fixed bottom-4 left-4 right-4 z-50 rounded-ctl border px-4 py-3 text-sm font-medium sm:left-auto sm:max-w-md"
         >
           {toast.text}
         </div>
       )}
 
-      {activeTab === 'runs' && (
-        <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
-          <RunList
-            runs={runs}
-            selectedRunId={selectedRunId}
-            onSelectRun={setSelectedRunId}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            statusFilter={statusFilter}
-            onStatusFilterChange={setStatusFilter}
-            sourceFilter={sourceFilter}
-            onSourceFilterChange={setSourceFilter}
-            loading={loadingRuns}
-            error={runsError}
-            onRetry={() => void fetchRuns()}
-            publicDemo={publicDemo}
-            onLoadDemo={() => void handleLoadDemo()}
-            onImportBundle={handleImportBundle}
-            onImportError={(msg) => showToast('err', msg)}
-            searchInputRef={searchInputRef}
-          />
-          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      {activeTab === 'runs' && runsView === 'list' && (
+        <main className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row">
+          <aside
+            aria-label="Recorded agent runs"
+            className="panel flex max-h-[70vh] w-full flex-col overflow-hidden lg:h-full lg:max-h-none lg:w-[372px] lg:shrink-0"
+          >
+            <div className="space-y-3 border-b border-[var(--rl-border)] p-3">
+              {toolbar}
+              {runFilters(false)}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <RunList
+                runs={runs}
+                selectedRunId={selectedRunId}
+                onSelectRun={setSelectedRunId}
+                {...placeholderProps}
+              />
+            </div>
+          </aside>
+          <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto rounded-panel">
             <RunTimeline
               detail={detail}
               loading={loadingDetail}
@@ -459,6 +589,32 @@ export default function App() {
             />
             {(detail || loadingDetail) && (
               <StepInspector step={selectedStep} loading={loadingDetail} />
+            )}
+          </div>
+        </main>
+      )}
+
+      {activeTab === 'runs' && runsView !== 'list' && (
+        <main className="min-h-0 flex-1 overflow-y-auto p-3">
+          <div className="mx-auto max-w-[1400px] space-y-3">
+            <h1 className="sr-only">Runs</h1>
+            <div className="panel space-y-3 p-3">
+              {toolbar}
+              {runFilters(true)}
+            </div>
+            {runs.length === 0 || runsError ? (
+              <div className="panel">
+                <RunsPlaceholder {...placeholderProps} />
+              </div>
+            ) : (
+              <RunsOverview
+                view={runsView}
+                runs={runs}
+                tests={tests}
+                selectedRunId={selectedRunId}
+                onOpenRun={openRun}
+                onOpenTests={() => setActiveTab('tests')}
+              />
             )}
           </div>
         </main>
@@ -486,12 +642,9 @@ export default function App() {
         <OverviewView
           proxyBaseUrl={proxyBaseUrl}
           publicDemo={publicDemo}
-          testCount={tests.length}
-          hasDemoRuns={hasDemoRuns}
           demoLoading={demoLoading}
-          onOpenTraces={() => setActiveTab('runs')}
-          onOpenTests={() => setActiveTab('tests')}
-          onLoadDemo={() => void handleLoadDemo()}
+          onOpenFailedRun={() => void openFailedSample()}
+          onOpenSetup={() => setSetupOpen(true)}
           onOpenPrivacy={() => setActiveTab('privacy')}
           onOpenTerms={() => setActiveTab('terms')}
         />
@@ -501,7 +654,29 @@ export default function App() {
         <LegalView
           mode={activeTab}
           onModeChange={setActiveTab}
-          onBackToTraces={() => setActiveTab('runs')}
+          onBackToRuns={() => setActiveTab('runs')}
+        />
+      )}
+
+      {paletteOpen && (
+        <CommandPalette commands={buildCommands()} onClose={() => setPaletteOpen(false)} />
+      )}
+
+      {setupOpen && (
+        <SetupGuide
+          publicDemo={publicDemo}
+          proxyBaseUrl={proxyBaseUrl}
+          runs={allRuns}
+          onOpenSample={() => {
+            setSetupOpen(false);
+            void openFailedSample();
+          }}
+          onOpenRun={(id) => {
+            setSetupOpen(false);
+            setFilter(NO_FILTER);
+            openRun(id);
+          }}
+          onClose={() => setSetupOpen(false)}
         />
       )}
 
@@ -554,20 +729,20 @@ export default function App() {
         <ConfirmModal
           title={
             confirmAction.kind === 'delete-run'
-              ? 'Delete Trace Run'
+              ? 'Delete this run?'
               : confirmAction.kind === 'delete-test'
-                ? 'Delete CI Regression Test'
-                : 'Clear Labelled Sample Data'
+                ? 'Delete this CI test?'
+                : 'Clear the sample runs?'
           }
           message={
             confirmAction.kind === 'delete-run'
-              ? `Permanently delete trace "${confirmAction.label}" (${confirmAction.runId}) and all recorded steps from local storage?`
+              ? `"${confirmAction.label}" and all its recorded steps will be deleted. This cannot be undone.`
               : confirmAction.kind === 'delete-test'
-                ? `Remove regression test "${confirmAction.label}" (${confirmAction.testSlug}) from SQLite and disk?`
-                : 'Remove all seeded labelled sample runs from local storage? Any live captured traces remain untouched.'
+                ? `"${confirmAction.label}" (${confirmAction.testSlug}) will be removed from Replaylab and from the tests folder. This cannot be undone.`
+                : 'The sample runs will be removed. Runs that you recorded stay.'
           }
           confirmLabel={
-            confirmAction.kind === 'clear-demo' ? 'Clear Samples' : 'Delete Permanently'
+            confirmAction.kind === 'clear-demo' ? 'Clear samples' : 'Delete'
           }
           busy={confirmBusy}
           onConfirm={() => void handleConfirmAction()}

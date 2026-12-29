@@ -1,18 +1,35 @@
-# Replaylab AI
+<div align="center">
 
-[![CI](https://github.com/alshadnjr/replaylab-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/alshadnjr/replaylab-ai/actions/workflows/ci.yml)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo-light.svg" alt="Replaylab" height="80">
+</picture>
 
 **Turn a failed AI agent run into a CI test.**
 
-[**Try the live demo**](https://replaylab-ai.vercel.app) (sample data only, no sign-up, no API key)
+Replaylab records your AI agent, lets you fix the step that broke, and keeps it fixed.
 
-Replaylab sits between your agent and any OpenAI-compatible API. You change one line, the `baseURL`, and it:
+[![CI](https://github.com/alshadnjr/replaylab-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/alshadnjr/replaylab-ai/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-7c3aed.svg)](LICENSE)
+[![Node.js 22.5+](https://img.shields.io/badge/node-22.5%2B-0891b2.svg)](package.json)
 
-1. **Records** every model call and tool result on your own computer.
-2. **Replays** any step with a different prompt or model, without running real tools.
-3. **Tests** your real agent in CI by playing back the recorded model replies. No API key, no cost, same result every time.
+[**Live demo**](https://replaylab-ai.vercel.app) · [Quickstart](#quickstart) · [Test in CI](#test-your-real-agent-in-ci) · [Security](#security-and-privacy) · [Contributing](#contributing)
 
-![Replaylab showing the steps of a failed agent run](docs/screenshot-timeline.png)
+<br>
+
+![Opening a failed run, fixing the prompt, and saving the result as a CI test](docs/demo.gif)
+
+<sub>The live demo uses sample data. It needs no sign-up and no API key.</sub>
+
+</div>
+
+## How it works
+
+Your agent talks to Replaylab, and Replaylab talks to any OpenAI-compatible API. You change one line, the `baseURL`.
+
+1. **Record.** Every model call and tool result is saved on your own computer.
+2. **Replay.** Try another prompt or model at the step that broke. Recorded tool results are used again, so real tools do not run.
+3. **Test.** Your real agent runs in CI against the recorded model replies. No API key, no cost, the same result every time.
 
 ## Quickstart
 
@@ -28,7 +45,9 @@ npm start
 
 Open **http://127.0.0.1:4100**. It starts with four labelled sample runs, so you can try replay before connecting anything.
 
-Then point your agent at it:
+![The steps of a failed agent run in Replaylab](docs/screenshot-timeline.png)
+
+Then point your agent at it. The app has a short setup guide, or copy this:
 
 ```ts
 import OpenAI from 'openai';
@@ -50,6 +69,23 @@ client = OpenAI(
 Both `/v1/chat/completions` and `/v1/responses` work, with or without streaming. New runs appear in the app by themselves.
 
 > Replaylab is not on npm yet, so the commands below use `npm run replaylab --` from this folder.
+
+## Find and fix the step that broke
+
+![The original and the replayed answer side by side](docs/screenshot-replay-diff.png)
+
+- **See your runs** as a list, a table, or a board. Each filter shows how many runs it will give you.
+- **Replay any step** and compare the old and new answers side by side.
+- **Use the keyboard.** `Cmd/Ctrl + K` opens every page, action, and run.
+
+| Key | Action |
+| :--- | :--- |
+| `Cmd/Ctrl + K` | Search and commands |
+| `/` | Filter runs |
+| `j` and `k` | Next or previous step |
+| `J` and `K` | Next or previous run |
+| `r` | Replay from this step |
+| `t` | Change theme |
 
 ## Test your real agent in CI
 
@@ -100,9 +136,13 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 - **Replay follows up to 4 model turns** and uses recorded tool results. A tool that was never recorded gets a clearly marked placeholder.
 - **Runs are grouped automatically** by conversation. If your agent rewrites its history between calls, send the same `x-replaylab-run-id` header with each call.
 - Share a run with **Export**, which saves a masked `.replaylab-bundle.json` file that others can import.
-- Keyboard: `/` search, `j` and `k` move between steps, `r` replay, `t` theme.
 
-## Honest Comparison With Existing Tools
+## Compared with other tools
+
+Replaylab is for debugging and testing on one machine or in a small team. It does not replace production monitoring.
+
+<details>
+<summary>Comparison with ReplayOS, agentrr, Langfuse, and promptfoo</summary>
 
 Replaylab's architecture and workflow choices were informed by studying public documentation and repositories for **ReplayOS**, **agentrr**, **Langfuse**, **promptfoo**, and **Helicone** (see [the research notes](docs/history/RESEARCH.md)). Projects change, so check their own sites before you decide.
 
@@ -114,15 +154,18 @@ Replaylab's architecture and workflow choices were informed by studying public d
 | **Langfuse** (MIT + EE) | SDK callbacks & OpenTelemetry spans | ClickHouse + PostgreSQL + Redis + S3/MinIO | Single-generation prompt playground | Dataset experiment runners | Multi-container Docker stack or cloud |
 | **promptfoo** (MIT) | Declarative CLI eval runs | Local SQLite via Drizzle ORM | Matrix runs across prompts and models | Author YAML evaluation matrices | Node CLI + Express/React UI |
 
-Replaylab is for debugging and testing on one machine or in a small team. It does not replace production monitoring.
+</details>
 
-## Backwards Compatibility (Rewind)
+<details>
+<summary>Upgrading from the earlier name, Rewind</summary>
 
 Upgrading from the earlier `Rewind` version preserves existing local state automatically:
 
 - **SQLite Database:** Automatically reads `./data/rewind.db` if `./data/replaylab.db` does not yet exist (unless overridden by `REPLAYLAB_DB_PATH` or `REWIND_DB_PATH`).
 - **Regression Specs:** Loads both `.replaylab/tests/*.replaylab-test.json` and legacy `.rewind/tests/*.rewind-test.json`.
 - **Headers & Environment Variables:** Accepts `x-rewind-run-id`, `x-rewind-run-name`, `x-rewind-step-index`, `x-rewind-upstream-key`, `x-rewind-upstream-url` alongside `x-replaylab-*`, plus `REWIND_*` environment variables and `rewind-theme` in browser `localStorage`.
+
+</details>
 
 ## Roadmap
 
@@ -134,4 +177,6 @@ Upgrading from the earlier `Rewind` version preserves existing local state autom
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Design rules are in [DESIGN.md](DESIGN.md), and older planning notes are in [docs/history](docs/history).
 
-MIT License. See [LICENSE](LICENSE).
+## License
+
+[MIT](LICENSE)
