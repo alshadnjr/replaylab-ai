@@ -270,6 +270,24 @@
   clip-path: var(--torn);
 }
 
+/* A fixed answer smooths its page. The flat colour under the creases keeps the torn edge. */
+.sheet-crumpled::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-color: var(--sheet-bg);
+  clip-path: var(--torn);
+}
+
+.sheet-crumpled::before {
+  transition: opacity 600ms var(--ease-out);
+}
+
+.sheet-smooth::before {
+  opacity: 0.12;
+}
+
 .sheet-crumpled {
   background-color: transparent;
   box-shadow: none;

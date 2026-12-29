@@ -10,6 +10,8 @@
 
 **Idea:** a failed run is a crumpled page. Replaylab smooths it out until it is a clean test. The landing page shows exactly that: a crumpled sheet in the hero, then three sheets that get smoother from Record to Replay to Test.
 
+The hero sheet is also the first thing to try: one button fixes a broken answer, and the page smooths out. It must make sense to somebody who has never heard of agents or CI.
+
 The landing page carries the drama. The working screens are quiet: the same paper lies underneath, and flat panels hold the work.
 
 ---
@@ -40,7 +42,7 @@ The landing page carries the drama. The working screens are quiet: the same pape
 
 ## 4. UX Laws Applied
 
-1. **Fitts's Law & Hit Targets:** Primary actions (`Turn into CI Test`, `Run Replay`, `Open a failed run`, `Save CI Regression Test`) are prominent (`min-height: 44px`), placed next to their relevant trace/diff context. Every interactive control (`button`, `input`, `select`, nav tab, filter pill, close/delete/copy button) enforces a minimum **`44x44px`** clickable/touch target (`min-h-[44px] min-w-[44px]`).
+1. **Fitts's Law & Hit Targets:** Primary actions (`Turn into CI Test`, `Run Replay`, `Fix it`, `Save CI Regression Test`) are prominent (`min-height: 44px`), placed next to their relevant trace/diff context. Every interactive control (`button`, `input`, `select`, nav tab, filter pill, close/delete/copy button) enforces a minimum **`44x44px`** clickable/touch target (`min-h-[44px] min-w-[44px]`).
 2. **Hick's Law:** Limit primary choices per screen: `Overview` drives directly to `Runs` or the setup guide; `Runs` separates inspect (`Messages` default) from secondary raw JSON/redacted headers behind progressive-disclosure tabs; `Replay` defaults demo fixes sensibly while keeping custom API key overrides collapsed cleanly.
 3. **Miller's Law:** Group filters (`Status` separated from `Source` by a hairline), timeline steps (capped summary rows), and modal fields into small labelled sections (`Target Model & Temperature`, `Messages`, `Temporary Key`; `Metadata`, `Assertions`, `CI Export`).
 4. **Doherty Threshold:** Show structural skeleton loaders (`role="status" aria-busy="true"`) on initial `RunList`, `RunTimeline`, `StepInspector`, and `TestsView` fetches, plus immediate inline busy states (`Replaying...`, `Saving...`, `Checking...`) on mutations.

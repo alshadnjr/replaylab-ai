@@ -1,8 +1,9 @@
 import React from 'react';
-import { ArrowDown, Check, Scissors } from '@phosphor-icons/react';
+import { ArrowDown, Check } from '@phosphor-icons/react';
 import { REPOSITORY_URL } from '../links';
 import { INSTALL, connectSnippet } from '../snippets';
 import { CodeBlock } from './CodeBlock';
+import { TryItSheet } from './TryItSheet';
 
 interface OverviewViewProps {
   proxyBaseUrl: string;
@@ -77,43 +78,6 @@ const SAFETY = [
     text: 'Send tool calls to the recording when you want those replaced too. The README shows how.',
   },
 ];
-
-/** The hero shows the product's subject: a real sample run, failed, on crumpled paper. */
-function FailedRunSheet() {
-  return (
-    <figure
-      aria-label="Sample of a failed agent run"
-      className="sheet sheet-crumpled rl-land rl-land-angle px-7 py-9 sm:px-10 sm:py-12"
-    >
-      <div className="flex items-baseline justify-between gap-4 border-b-2 border-current pb-3">
-        <span className="text-base font-semibold">Refund support agent</span>
-        <span className="font-mono text-xs font-semibold text-[var(--sheet-err)]">Failed</span>
-      </div>
-      <dl className="mt-5 space-y-5 text-sm">
-        <div>
-          <dt className="font-medium text-[var(--sheet-muted)]">Customer</dt>
-          <dd className="mt-1">Order ORD-9041 arrived damaged. Should we refund it?</dd>
-        </div>
-        <div>
-          <dt className="font-medium text-[var(--sheet-muted)]">Tool, lookup_order</dt>
-          <dd className="mt-1 font-mono text-xs">damaged_on_arrival, 84.5 USD</dd>
-        </div>
-        <div>
-          <dt className="font-medium text-[var(--sheet-muted)]">Agent</dt>
-          <dd className="mt-1 break-all font-mono text-xs leading-relaxed">
-            Sure! Here is the refund payload:
-            <br />
-            {'{"orderId":"ORD-9041","eligible":true,"refundAmountUsd":84.'}
-          </dd>
-        </div>
-      </dl>
-      <figcaption className="mt-5 flex items-start gap-2 border-t border-dashed border-current pt-3 text-xs font-medium text-[var(--sheet-err)]">
-        <Scissors size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-        The JSON is cut off, so the next program crashed.
-      </figcaption>
-    </figure>
-  );
-}
 
 function DiffLine({ kind, children }: { kind: 'old' | 'new'; children: React.ReactNode }) {
   return (
@@ -194,38 +158,39 @@ export function OverviewView({
     <main className="min-w-0 flex-1 overflow-y-auto overflow-x-clip">
       <div className="rl-paper">
         <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8">
-          <section className="grid items-center gap-12 pb-20 pt-12 lg:min-h-[calc(100vh-8rem)] lg:grid-cols-12 lg:gap-10 lg:pb-24">
-            <div className="min-w-0 lg:col-span-7">
+          <section className="grid items-center gap-6 pb-16 pt-6 sm:pt-12 lg:min-h-[calc(100vh-8rem)] lg:grid-cols-12 lg:gap-x-10 lg:gap-y-9 lg:pb-24">
+            <div className="min-w-0 lg:col-span-7 lg:self-end">
               <h1 className="rl-rise text-hero font-semibold text-[var(--rl-ink)]">
                 Turn a failed agent run into a CI test.
               </h1>
               <p
                 style={{ '--delay': '90ms' } as React.CSSProperties}
-                className="rl-rise mt-7 max-w-[34rem] text-lg text-[var(--rl-muted)]"
+                className="rl-rise mt-4 max-w-[34rem] text-base sm:mt-7 sm:text-lg text-[var(--rl-muted)]"
               >
-                Replaylab records your AI agent, lets you fix the step that broke, and keeps it
-                fixed.
+                When your AI makes a mistake, Replaylab shows you where, helps you fix it, and warns
+                you if it comes back.
               </p>
+            </div>
+            <div className="mx-auto w-full max-w-[30rem] lg:col-span-5 lg:row-span-2">
+              <TryItSheet />
+            </div>
+            {/* After the example in reading order, so that a phone shows "Fix it" first. */}
               <div
                 style={{ '--delay': '160ms' } as React.CSSProperties}
-                className="rl-rise mt-9 flex flex-wrap items-center gap-3"
+                className="rl-rise flex flex-wrap items-center gap-3 lg:col-span-7 lg:self-start"
               >
                 <button
                   type="button"
                   onClick={onOpenFailedRun}
                   disabled={demoLoading}
-                  className="btn btn-primary btn-lg"
+                  className="btn btn-lg"
                 >
-                  {demoLoading ? 'Loading samples...' : 'Open a failed run'}
+                  {demoLoading ? 'Loading samples...' : 'See the full example'}
                 </button>
-                <button type="button" onClick={onOpenSetup} className="btn btn-lg">
+                <button type="button" onClick={onOpenSetup} className="btn btn-quiet btn-lg">
                   Set up with my agent
                 </button>
               </div>
-            </div>
-            <div className="mx-auto w-full max-w-[30rem] lg:col-span-5">
-              <FailedRunSheet />
-            </div>
           </section>
 
           <section aria-labelledby="how-title" className="pb-24">

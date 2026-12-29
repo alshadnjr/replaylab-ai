@@ -395,11 +395,19 @@ export default function App() {
     [fetchRuns, showToast]
   );
 
+  const detailRef = useRef<HTMLDivElement | null>(null);
+  /** On a phone the details start below the list, so a tap must bring them into view. */
+  const revealDetail = useCallback(() => {
+    if (window.innerWidth >= 1024) return;
+    setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }, []);
+
   const openRun = useCallback((id: string) => {
     setSelectedRunId(id);
     setRunsView('list');
     setActiveTab('runs');
-  }, []);
+    revealDetail();
+  }, [revealDetail]);
 
   const openFailedSample = async () => {
     if (!allRuns.some((r) => r.status === 'failed')) await handleLoadDemo();
@@ -407,6 +415,7 @@ export default function App() {
     setSearchQuery('');
     setRunsView('list');
     setActiveTab('runs');
+    revealDetail();
   };
 
   const showRuns = (view: RunsView, status = 'all') => {
@@ -575,12 +584,18 @@ export default function App() {
               <RunList
                 runs={runs}
                 selectedRunId={selectedRunId}
-                onSelectRun={setSelectedRunId}
+                onSelectRun={(id) => {
+                  setSelectedRunId(id);
+                  revealDetail();
+                }}
                 {...placeholderProps}
               />
             </div>
           </aside>
-          <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto rounded-panel">
+          <div
+            ref={detailRef}
+            className="flex min-w-0 flex-1 scroll-mt-3 flex-col gap-3 overflow-y-auto rounded-panel"
+          >
             <RunTimeline
               detail={detail}
               loading={loadingDetail}
