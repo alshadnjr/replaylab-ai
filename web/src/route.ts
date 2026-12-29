@@ -7,8 +7,14 @@ export interface Route {
 
 const TABS: AppTab[] = ['runs', 'tests', 'overview', 'privacy', 'terms'];
 
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
 /** Reads `#/tests` or `#/runs/<id>`, so pages can be bookmarked and Back works. */
 export function parseRoute(hash: string): Route {
+  // Visitors of a hosted copy start at the overview; on your own computer the runs come first.
+  if (!hash.replace(/^#\/?/, '') && !LOCAL_HOSTS.includes(location.hostname)) {
+    return { tab: 'overview', runId: null };
+  }
   const [tab, id] = hash.replace(/^#\/?/, '').split('/');
   if (!TABS.includes(tab as AppTab)) return { tab: 'runs', runId: null };
   let runId: string | null = null;

@@ -9,6 +9,7 @@ import {
   Warning,
 } from '@phosphor-icons/react';
 import type { AgentStep, RunDetail } from '@replaylab-ai/shared';
+import { displayName, formatDuration } from './RunList';
 import { RunSourceBadge, RunStatusBadge, StepKindBadge } from './StatusBadges';
 
 interface RunTimelineProps {
@@ -52,15 +53,15 @@ export function RunTimeline({
         aria-busy="true"
         aria-label="Loading run timeline"
         style={{ borderColor: 'var(--rl-border)' }}
-        className="space-y-3 border-b p-5"
+        className="panel space-y-3 p-5"
       >
         <div
           style={{ backgroundColor: 'var(--rl-hover)' }}
-          className="h-5 w-72 rounded-[2px]"
+          className="h-5 w-72 rounded-chip"
         />
         <div
           style={{ backgroundColor: 'var(--rl-hover)' }}
-          className="h-3 w-96 max-w-full rounded-[2px]"
+          className="h-3 w-96 max-w-full rounded-chip"
         />
         <div className="space-y-2 pt-2">
           {[1, 2, 3].map((i) => (
@@ -70,7 +71,7 @@ export function RunTimeline({
                 backgroundColor: 'var(--rl-surface)',
                 borderColor: 'var(--rl-border)',
               }}
-              className="h-9 rounded-[3px] border"
+              className="h-9 rounded-ctl border"
             />
           ))}
         </div>
@@ -80,18 +81,17 @@ export function RunTimeline({
 
   if (!detail) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+      <div className="panel flex flex-1 flex-col items-center justify-center p-8 text-center">
         <ClockCounterClockwise
           size={28}
           className="mb-2 text-[var(--rl-muted)]"
           aria-hidden="true"
         />
         <h3 className="text-sm font-semibold text-[var(--rl-ink)]">
-          Select a run to inspect its timeline
+          Choose a run to see its steps
         </h3>
         <p className="mt-1 max-w-md text-xs text-[var(--rl-muted)]">
-          Inspect each LLM turn, recorded tool output, and error, then turn any failed agent run
-          into a repeatable CI test.
+          You will see every model call, tool result and error, in order.
         </p>
       </div>
     );
@@ -101,20 +101,16 @@ export function RunTimeline({
   const maxStepLatency = Math.max(1, ...steps.map((s) => s.latencyMs));
 
   return (
-    <div className="flex min-w-0 flex-col">
+    <div className="flex min-w-0 flex-col gap-3">
       {/* Run summary strip */}
       <div
-        style={{
-          backgroundColor: 'var(--rl-elevated)',
-          borderColor: 'var(--rl-border)',
-        }}
-        className="border-b px-5 py-3.5"
+        className="panel p-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="min-w-0 break-words text-base font-semibold text-[var(--rl-ink)]">
-                {run.name}
+              <h1 className="min-w-0 break-words text-xl font-semibold">
+                {displayName(run)}
               </h1>
               <RunStatusBadge status={run.status} />
               <RunSourceBadge source={run.source} />
@@ -124,7 +120,7 @@ export function RunTimeline({
               <span>{run.id}</span>
               <span>model: {run.model}</span>
               <span>{run.totalTokens} tokens</span>
-              <span>{run.totalLatencyMs}ms total</span>
+              <span>{formatDuration(run.totalLatencyMs)}</span>
               {run.totalTokens > 0 && (
                 <span>
                   {run.estimatedCostUsd > 0
@@ -154,11 +150,11 @@ export function RunTimeline({
               type="button"
               onClick={() => onOpenSaveTest(selectedStepIndex)}
               style={{
-                backgroundColor: 'var(--rl-accent)',
-                color: 'var(--rl-accent-ink)',
+                backgroundColor: 'var(--rl-cta)',
+                color: 'var(--rl-cta-ink)',
                 borderColor: 'var(--rl-accent)',
               }}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3.5 py-2 text-xs font-medium hover:bg-[var(--rl-accent-hover)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-ctl border px-3.5 py-2 text-xs font-medium hover:bg-[var(--rl-cta-hover)]"
             >
               <Flask size={13} aria-hidden="true" />
               <span>Turn into CI Test</span>
@@ -172,10 +168,10 @@ export function RunTimeline({
                 borderColor: 'var(--rl-border-strong)',
                 color: 'var(--rl-ink)',
               }}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3.5 py-2 text-xs font-medium hover:bg-[var(--rl-hover)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-ctl border px-3.5 py-2 text-xs font-medium hover:bg-[var(--rl-hover)]"
             >
               <ArrowCounterClockwise size={13} aria-hidden="true" />
-              <span>Replay from Step {selectedStepIndex + 1}</span>
+              <span>Replay from step {selectedStepIndex + 1}</span>
             </button>
 
             <button
@@ -187,7 +183,7 @@ export function RunTimeline({
                 borderColor: 'var(--rl-border-strong)',
                 color: 'var(--rl-ink)',
               }}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-2 text-xs font-medium hover:bg-[var(--rl-hover)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-ctl border px-3 py-2 text-xs font-medium hover:bg-[var(--rl-hover)]"
             >
               <DownloadSimple size={13} aria-hidden="true" />
               <span>Export</span>
@@ -202,7 +198,7 @@ export function RunTimeline({
                 borderColor: 'var(--rl-border)',
                 color: 'var(--rl-muted)',
               }}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[3px] border hover:border-[var(--rl-err)] hover:text-[var(--rl-err)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-ctl border hover:border-[var(--rl-err)] hover:text-[var(--rl-err)]"
             >
               <Trash size={14} aria-hidden="true" />
             </button>
@@ -216,11 +212,11 @@ export function RunTimeline({
               borderColor: 'var(--rl-warn)',
               color: 'var(--rl-warn)',
             }}
-            className="mt-2.5 rounded-[2px] border px-3 py-1.5 font-mono text-xs"
+            className="mt-2.5 rounded-chip border px-3 py-1.5 font-mono text-xs"
           >
             {run.status === 'failed'
-              ? 'SAMPLE: a made-up failed run, so you can try Replay without an API key.'
-              : 'SAMPLE: a made-up healthy run, to compare with the failed ones.'}
+              ? 'A made-up failed run, so you can try Replay without an API key.'
+              : 'A made-up healthy run, to compare with the failed ones.'}
           </div>
         )}
 
@@ -231,7 +227,7 @@ export function RunTimeline({
               borderColor: 'var(--rl-err)',
               color: 'var(--rl-err)',
             }}
-            className="mt-2 flex items-center gap-2 rounded-[2px] border px-3 py-1.5 font-mono text-xs"
+            className="mt-2 flex items-center gap-2 rounded-chip border px-3 py-1.5 font-mono text-xs"
           >
             <Warning size={14} className="shrink-0" aria-hidden="true" />
             <span>{run.errorSummary}</span>
@@ -241,19 +237,18 @@ export function RunTimeline({
 
       {/* Step list rail */}
       <div
-        style={{
-          backgroundColor: 'var(--rl-bg)',
-          borderColor: 'var(--rl-border)',
-        }}
-        className="border-b px-5 py-3"
+        className="panel p-3 sm:p-4"
       >
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="tabular-nums text-xs font-medium text-[var(--rl-muted)]">
-            Execution Timeline ({steps.length} step{steps.length === 1 ? '' : 's'})
+          <h2 className="px-1 text-sm font-semibold tabular-nums">
+            {steps.length} {steps.length === 1 ? 'step' : 'steps'}
           </h2>
-          <span className="flex items-center gap-2.5 font-mono text-xs text-[var(--rl-muted)]">
-            <span>j / k step</span>
-            <span>r replay</span>
+          <span className="hidden items-center gap-1.5 text-xs text-[var(--rl-muted)] lg:flex">
+            <kbd>j</kbd>
+            <kbd>k</kbd>
+            <span className="mr-2">move</span>
+            <kbd>r</kbd>
+            <span>replay</span>
           </span>
         </div>
 
@@ -268,10 +263,10 @@ export function RunTimeline({
                   onClick={() => onSelectStep(step.stepIndex)}
                   aria-current={selected ? 'step' : undefined}
                   style={{
-                    backgroundColor: selected ? 'var(--rl-elevated)' : 'var(--rl-surface)',
-                    borderColor: selected ? 'var(--rl-accent)' : 'var(--rl-border)',
+                    backgroundColor: selected ? 'var(--rl-accent-soft)' : 'var(--rl-elevated)',
+                    borderColor: selected ? 'var(--rl-accent)' : 'transparent',
                   }}
-                  className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[3px] border px-3 py-2 text-left hover:bg-[var(--rl-hover)]"
+                  className="rl-row flex min-h-[48px] w-full items-center justify-between gap-3 rounded-ctl border px-3 py-2 text-left hover:bg-[var(--rl-hover)]"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span
@@ -280,7 +275,7 @@ export function RunTimeline({
                         borderColor: 'var(--rl-border)',
                         color: 'var(--rl-ink)',
                       }}
-                      className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border font-mono text-xs font-semibold"
+                      className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-chip border font-mono text-xs font-semibold"
                     >
                       {step.stepIndex + 1}
                     </span>
@@ -295,19 +290,19 @@ export function RunTimeline({
                     <div className="hidden w-16 items-center md:flex" aria-hidden="true">
                       <div
                         style={{ backgroundColor: 'var(--rl-bg)' }}
-                        className="h-1.5 flex-1 overflow-hidden rounded-[2px]"
+                        className="h-1.5 flex-1 overflow-hidden rounded-chip"
                       >
                         <div
                           style={{
                             width: `${widthPct}%`,
                             backgroundColor:
-                              step.kind === 'error' ? 'var(--rl-err)' : 'var(--rl-accent)',
+                              step.kind === 'error' ? 'var(--rl-err)' : 'var(--rl-signal)',
                           }}
-                          className="h-full rounded-[2px]"
+                          className="h-full rounded-chip"
                         />
                       </div>
                     </div>
-                    <span className="w-14 text-right">{step.latencyMs}ms</span>
+                    <span className="w-16 text-right">{formatDuration(step.latencyMs)}</span>
                     <span
                       style={{
                         color: step.statusCode >= 400 ? 'var(--rl-err)' : 'var(--rl-ok)',

@@ -4,19 +4,19 @@ import { LockSimple, Scales } from '@phosphor-icons/react';
 interface LegalViewProps {
   mode: 'privacy' | 'terms';
   onModeChange: (mode: 'privacy' | 'terms') => void;
-  onBackToTraces: () => void;
+  onBackToRuns: () => void;
 }
 
-export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps) {
+export function LegalView({ mode, onModeChange, onBackToRuns }: LegalViewProps) {
   return (
-    <main style={{ backgroundColor: 'var(--rl-bg)' }} className="flex-1 overflow-y-auto p-4 sm:p-6">
-      <div className="rl-panel-enter mx-auto max-w-4xl space-y-5">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+      <div className="rl-panel-enter mx-auto max-w-3xl space-y-5">
         <div
           style={{
             borderColor: 'var(--rl-border)',
             backgroundColor: 'var(--rl-surface)',
           }}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[3px] border p-4"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-ctl border p-4"
         >
           <div className="flex items-center gap-2">
             {mode === 'privacy' ? (
@@ -25,7 +25,7 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
               <Scales size={17} style={{ color: 'var(--rl-accent)' }} aria-hidden="true" />
             )}
             <div>
-              <h1 style={{ color: 'var(--rl-ink)' }} className="text-base font-semibold">
+              <h1 className="text-xl font-semibold">
                 {mode === 'privacy'
                   ? 'Draft Privacy Notice (Replaylab AI)'
                   : 'Draft Terms of Use (Replaylab AI)'}
@@ -42,7 +42,7 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
               borderColor: 'var(--rl-border)',
               backgroundColor: 'var(--rl-bg)',
             }}
-            className="flex items-center gap-1 rounded-[3px] border p-0.5"
+            className="flex items-center gap-1 rounded-ctl border p-0.5"
           >
             <button
               type="button"
@@ -56,7 +56,7 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
                     }
                   : { color: 'var(--rl-muted)', borderColor: 'transparent' }
               }
-              className="min-h-[44px] min-w-[44px] rounded-[2px] border px-3 py-2 text-xs font-medium"
+              className="min-h-[44px] min-w-[44px] rounded-chip border px-3 py-2 text-xs font-medium"
             >
               Privacy (Draft)
             </button>
@@ -72,7 +72,7 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
                     }
                   : { color: 'var(--rl-muted)', borderColor: 'transparent' }
               }
-              className="min-h-[44px] min-w-[44px] rounded-[2px] border px-3 py-2 text-xs font-medium"
+              className="min-h-[44px] min-w-[44px] rounded-chip border px-3 py-2 text-xs font-medium"
             >
               Terms (Draft)
             </button>
@@ -86,7 +86,7 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
               backgroundColor: 'var(--rl-elevated)',
               color: 'var(--rl-ink)',
             }}
-            className="space-y-5 rounded-[3px] border p-5 text-xs leading-relaxed sm:p-6"
+            className="space-y-5 rounded-ctl border p-5 text-sm leading-relaxed sm:p-8"
           >
             <section className="space-y-1.5">
               <h2 className="text-sm font-semibold">The Public Demo Website</h2>
@@ -120,8 +120,9 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
                 <code className="font-mono text-xs">
                   .replaylab/tests/*.replaylab-test.json
                 </code>{' '}
-                on your local filesystem when export is enabled. Your browser stores only your theme preference (
-                <code className="font-mono text-xs">replaylab-theme</code>) in{' '}
+                on your local filesystem when export is enabled. Your browser stores only your theme and how you view the runs (
+                <code className="font-mono text-xs">replaylab-theme</code>,{' '}
+                <code className="font-mono text-xs">replaylab-runs-view</code>) in{' '}
                 <code className="font-mono text-xs">localStorage</code>.
               </p>
             </section>
@@ -189,7 +190,7 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
               backgroundColor: 'var(--rl-elevated)',
               color: 'var(--rl-ink)',
             }}
-            className="space-y-5 rounded-[3px] border p-5 text-xs leading-relaxed sm:p-6"
+            className="space-y-5 rounded-ctl border p-5 text-sm leading-relaxed sm:p-8"
           >
             <section className="space-y-1.5">
               <h2 className="text-sm font-semibold">1. License &amp; Local Prototype Status</h2>
@@ -242,15 +243,15 @@ export function LegalView({ mode, onModeChange, onBackToTraces }: LegalViewProps
         <div className="flex justify-end">
           <button
             type="button"
-            onClick={onBackToTraces}
+            onClick={onBackToRuns}
             style={{
               borderColor: 'var(--rl-border-strong)',
               backgroundColor: 'var(--rl-surface)',
               color: 'var(--rl-ink)',
             }}
-            className="min-h-[44px] min-w-[44px] rounded-[3px] border px-4 py-2 text-xs font-medium"
+            className="min-h-[44px] min-w-[44px] rounded-ctl border px-4 py-2 text-xs font-medium"
           >
-            Back to Traces Debugger
+            Back to runs
           </button>
         </div>
       </div>

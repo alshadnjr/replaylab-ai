@@ -1,13 +1,8 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
-  ArrowCounterClockwise,
-  BookOpen,
   Check,
-  ClockCounterClockwise,
   Copy,
-  Database,
-  Flask,
-  GithubLogo,
+  MagnifyingGlass,
   Moon,
   Question,
   Sun,
@@ -15,36 +10,68 @@ import {
 
 import { REPOSITORY_URL } from '../links';
 import type { AppTab } from '../route';
+import { Logo } from './Logo';
 
 interface HeaderBarProps {
   activeTab: AppTab;
   onTabChange: (tab: AppTab) => void;
   testCount: number;
-  hasDemoRuns: boolean;
-  demoLoading: boolean;
-  onLoadDemo: () => void;
-  onClearDemo: () => void;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
+  onOpenPalette: () => void;
+  onOpenSetup: () => void;
   proxyBaseUrl: string;
   publicDemo: boolean;
+}
+
+const TABS: Array<{ id: AppTab; label: string }> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'runs', label: 'Runs' },
+  { id: 'tests', label: 'CI tests' },
+];
+
+const SHORTCUTS = [
+  ['Search and commands', isMac() ? '⌘ K' : 'Ctrl K'],
+  ['Filter runs', '/'],
+  ['Next or previous step', 'j  k'],
+  ['Next or previous run', 'J  K'],
+  ['Replay from step', 'r'],
+  ['Change theme', 't'],
+];
+
+function isMac(): boolean {
+  return /Mac|iPhone|iPad/.test(navigator.userAgent);
 }
 
 export function HeaderBar({
   activeTab,
   onTabChange,
   testCount,
-  hasDemoRuns,
-  demoLoading,
-  onLoadDemo,
-  onClearDemo,
   theme,
   onToggleTheme,
+  onOpenPalette,
+  onOpenSetup,
   proxyBaseUrl,
   publicDemo,
 }: HeaderBarProps) {
   const [copied, setCopied] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const navRef = useRef<HTMLElement | null>(null);
+  const [marker, setMarker] = useState<{ x: number; width: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const measure = () => {
+      const tab = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      setMarker(tab ? { x: tab.offsetLeft, width: tab.offsetWidth } : null);
+    };
+    measure();
+    // Tabs change width when the font arrives or the test count changes.
+    const observer = new ResizeObserver(measure);
+    nav.querySelectorAll('button').forEach((tab) => observer.observe(tab));
+    return () => observer.disconnect();
+  }, [activeTab]);
 
   const handleCopyBaseUrl = async () => {
     try {
@@ -56,160 +83,85 @@ export function HeaderBar({
     }
   };
 
-  const navBtn = (id: AppTab, label: string, icon: React.ReactNode, badge?: number) => {
-    const active = activeTab === id;
-    return (
-      <button
-        key={id}
-        type="button"
-        onClick={() => onTabChange(id)}
-        aria-current={active ? 'page' : undefined}
-        style={{
-          backgroundColor: active ? 'var(--rl-elevated)' : 'transparent',
-          color: active ? 'var(--rl-ink)' : 'var(--rl-muted)',
-          borderColor: active ? 'var(--rl-border-strong)' : 'transparent',
-        }}
-        className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:text-[var(--rl-ink)]"
-      >
-        {icon}
-        <span>{label}</span>
-        {badge !== undefined && (
-          <span
-            style={{
-              backgroundColor: 'var(--rl-surface)',
-              borderColor: 'var(--rl-border)',
-              color: 'var(--rl-ink)',
-            }}
-            className="tabular-nums rounded-[2px] border px-1 font-mono text-xs"
-          >
-            {badge}
-          </span>
-        )}
-      </button>
-    );
-  };
-
   return (
-    <header
-      style={{
-        backgroundColor: 'var(--rl-surface)',
-        borderColor: 'var(--rl-border)',
-      }}
-      className="relative z-30 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2"
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={() => onTabChange('overview')}
-          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center gap-2 whitespace-nowrap text-left"
-        >
+    <header className="relative z-30 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-[var(--rl-border)] bg-[var(--rl-surface)] px-3 py-1.5 sm:px-5">
+      <button
+        type="button"
+        onClick={() => onTabChange('overview')}
+        className="rl-brand flex min-h-[44px] items-center gap-1.5 rounded-ctl text-base font-semibold tracking-tight"
+      >
+        <Logo />
+        Replaylab
+      </button>
+
+      <nav
+        ref={navRef}
+        aria-label="Main"
+        className="relative order-last flex w-full items-center sm:order-none sm:mr-auto sm:w-auto"
+      >
+        {marker && (
           <span
-            style={{
-              borderColor: 'var(--rl-accent)',
-              backgroundColor: 'var(--rl-accent-soft)',
-              color: 'var(--rl-accent)',
-            }}
-            className="flex h-7 w-7 items-center justify-center rounded-[3px] border"
-          >
-            <ArrowCounterClockwise size={15} weight="bold" aria-hidden="true" />
-          </span>
-          <span className="flex flex-col leading-tight">
-            <span className="flex items-center gap-2">
-              <span className="text-sm font-semibold tracking-tight text-[var(--rl-ink)]">
-                Replaylab
-              </span>
-              <span
-                style={{
-                  borderColor: 'var(--rl-border)',
-                  backgroundColor: 'var(--rl-elevated)',
-                  color: 'var(--rl-muted)',
-                }}
-                className="rounded-[2px] border px-1.5 py-0.5 font-mono text-xs"
-              >
-                replaylab-ai
-              </span>
-            </span>
-            <span className="hidden text-xs text-[var(--rl-muted)] md:block">
-              Turn a failed agent run into a CI test.
-            </span>
-          </span>
-        </button>
+            aria-hidden="true"
+            style={{ width: marker.width, transform: `translateX(${marker.x}px)` }}
+            className="rl-tab-marker absolute inset-y-1 left-0 rounded-ctl bg-[var(--rl-hover)]"
+          />
+        )}
+        {TABS.map(({ id, label }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onTabChange(id)}
+              aria-current={active ? 'page' : undefined}
+              className={`relative inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-ctl px-3.5 text-sm font-medium sm:flex-none ${
+                active ? 'text-[var(--rl-ink)]' : 'text-[var(--rl-muted)] hover:text-[var(--rl-ink)]'
+              }`}
+            >
+              {label}
+              {id === 'tests' && testCount > 0 && (
+                <span className="font-mono text-xs tabular-nums text-[var(--rl-muted)]">{testCount}</span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
-        <nav
-          style={{
-            backgroundColor: 'var(--rl-bg)',
-            borderColor: 'var(--rl-border)',
-          }}
-          className="flex flex-wrap items-center gap-0.5 rounded-[3px] border p-0.5"
-          aria-label="Primary workspace navigation"
-        >
-          {navBtn('runs', 'Traces', <ClockCounterClockwise size={14} aria-hidden="true" />)}
-          {navBtn('tests', 'CI Tests', <Flask size={14} aria-hidden="true" />, testCount)}
-          {navBtn('overview', 'Overview', <BookOpen size={14} aria-hidden="true" />)}
-        </nav>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-1.5">
         {!publicDemo && (
           <button
             type="button"
-            onClick={handleCopyBaseUrl}
-            title="Copy OpenAI baseURL"
-            style={{
-              backgroundColor: 'var(--rl-bg)',
-              borderColor: 'var(--rl-border)',
-              color: 'var(--rl-ink)',
-            }}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-[3px] border px-3 py-1.5 font-mono text-xs hover:border-[var(--rl-accent)]"
+            onClick={() => void handleCopyBaseUrl()}
+            aria-label={`Copy base URL ${proxyBaseUrl}`}
+            className="btn btn-quiet hidden px-3 font-mono text-xs xl:inline-flex"
           >
-            <span className="text-[var(--rl-muted)]">baseURL:</span>
-            <span style={{ color: 'var(--rl-accent)' }} className="font-medium">
-              {proxyBaseUrl}
-            </span>
+            {proxyBaseUrl}
             {copied ? (
-              <Check size={13} style={{ color: 'var(--rl-ok)' }} aria-hidden="true" />
+              <Check size={14} className="text-[var(--rl-ok)]" aria-hidden="true" />
             ) : (
-              <Copy size={13} className="text-[var(--rl-muted)]" aria-hidden="true" />
+              <Copy size={14} aria-hidden="true" />
             )}
           </button>
         )}
 
-        {hasDemoRuns ? (
-          <button
-            type="button"
-            onClick={onClearDemo}
-            disabled={demoLoading}
-            style={{
-              borderColor: 'var(--rl-warn)',
-              backgroundColor: 'var(--rl-warn-soft)',
-              color: 'var(--rl-warn)',
-            }}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-hover)] disabled:opacity-50"
-          >
-            <Database size={13} aria-hidden="true" />
-            <span>{demoLoading ? 'Updating...' : 'Clear Samples'}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onLoadDemo}
-            disabled={demoLoading}
-            style={{
-              borderColor: 'var(--rl-border-strong)',
-              backgroundColor: 'var(--rl-elevated)',
-              color: 'var(--rl-ink)',
-            }}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-xs font-medium hover:bg-[var(--rl-hover)] disabled:opacity-50"
-          >
-            <Database size={13} aria-hidden="true" />
-            <span>{demoLoading ? 'Loading...' : 'Load Samples'}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          aria-label="Search and commands"
+          className="btn px-3 text-[var(--rl-muted)] lg:min-w-[13rem] lg:justify-between"
+        >
+          <MagnifyingGlass size={16} aria-hidden="true" />
+          <span className="hidden flex-1 text-left font-normal lg:inline">Search</span>
+          <kbd className="hidden lg:inline-flex">{isMac() ? '⌘ K' : 'Ctrl K'}</kbd>
+        </button>
 
         <div
           className="relative"
           onKeyDown={(e) => {
             if (e.key === 'Escape') setShowHelp(false);
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setShowHelp(false);
           }}
         >
           <button
@@ -217,64 +169,40 @@ export function HeaderBar({
             onClick={() => setShowHelp((v) => !v)}
             aria-label="Help"
             aria-expanded={showHelp}
-            style={{
-              borderColor: 'var(--rl-border)',
-              backgroundColor: 'var(--rl-elevated)',
-              color: 'var(--rl-ink)',
-            }}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[3px] border hover:bg-[var(--rl-hover)]"
+            className="btn btn-quiet px-0"
           >
-            <Question size={14} aria-hidden="true" />
+            <Question size={18} aria-hidden="true" />
           </button>
           {showHelp && (
             <div
-              style={{
-                borderColor: 'var(--rl-border-strong)',
-                backgroundColor: 'var(--rl-elevated)',
-                color: 'var(--rl-ink)',
-              }}
-              className="rl-panel-enter absolute right-0 mt-1.5 w-64 rounded-[4px] border p-3 text-xs"
+              tabIndex={-1}
+              className="rl-panel-enter absolute right-0 mt-2 w-[19rem] max-w-[calc(100vw-1.5rem)] origin-top-right rounded-panel border border-[var(--rl-border-strong)] bg-[var(--rl-elevated)] p-4 text-sm outline-none max-sm:-right-12"
             >
-              <div className="mb-2 font-semibold">Keyboard Shortcuts</div>
-              <dl className="space-y-1.5 font-mono text-xs">
-                <div className="flex justify-between">
-                  <dt className="text-[var(--rl-muted)]">Focus search</dt>
-                  <dd
-                    style={{ backgroundColor: 'var(--rl-surface)' }}
-                    className="rounded-[2px] px-1.5"
-                  >
-                    /
-                  </dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="text-[var(--rl-muted)]">Next / Prev step</dt>
-                  <dd
-                    style={{ backgroundColor: 'var(--rl-surface)' }}
-                    className="rounded-[2px] px-1.5"
-                  >
-                    j / k
-                  </dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="text-[var(--rl-muted)]">Replay from step</dt>
-                  <dd
-                    style={{ backgroundColor: 'var(--rl-surface)' }}
-                    className="rounded-[2px] px-1.5"
-                  >
-                    r
-                  </dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="text-[var(--rl-muted)]">Toggle theme</dt>
-                  <dd
-                    style={{ backgroundColor: 'var(--rl-surface)' }}
-                    className="rounded-[2px] px-1.5"
-                  >
-                    t
-                  </dd>
-                </div>
+              <div className="mb-3 font-semibold">Keyboard shortcuts</div>
+              <dl className="space-y-2">
+                {SHORTCUTS.map(([label, keys]) => (
+                  <div key={label} className="flex items-center justify-between gap-3">
+                    <dt className="text-[var(--rl-muted)]">{label}</dt>
+                    <dd>
+                      <kbd className="whitespace-pre">{keys}</kbd>
+                    </dd>
+                  </div>
+                ))}
               </dl>
-              <div className="mt-2 flex gap-4 border-t border-[var(--rl-border)] pt-1">
+              <div className="mt-3 flex flex-wrap gap-x-5 border-t border-[var(--rl-border)] pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHelp(false);
+                    onOpenSetup();
+                  }}
+                  className="link"
+                >
+                  Setup guide
+                </button>
+                <a href={REPOSITORY_URL} className="link">
+                  GitHub
+                </a>
                 {(['privacy', 'terms'] as const).map((tab) => (
                   <button
                     key={tab}
@@ -283,7 +211,7 @@ export function HeaderBar({
                       setShowHelp(false);
                       onTabChange(tab);
                     }}
-                    className="min-h-[44px] min-w-[44px] capitalize text-[var(--rl-accent)] underline"
+                    className="link capitalize"
                   >
                     {tab}
                   </button>
@@ -293,27 +221,13 @@ export function HeaderBar({
           )}
         </div>
 
-        <a
-          href={REPOSITORY_URL}
-          aria-label="Replaylab on GitHub"
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[3px] border border-[var(--rl-border)] bg-[var(--rl-elevated)] text-[var(--rl-ink)] hover:bg-[var(--rl-hover)]"
-        >
-          <GithubLogo size={15} aria-hidden="true" />
-        </a>
-
         <button
           type="button"
           onClick={onToggleTheme}
-          aria-label={`Switch to ${theme === 'dark' ? 'off-white' : 'charcoal'} theme`}
-          style={{
-            borderColor: 'var(--rl-border)',
-            backgroundColor: 'var(--rl-elevated)',
-            color: 'var(--rl-ink)',
-          }}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-[3px] border px-3 font-mono text-xs hover:bg-[var(--rl-hover)]"
+          aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+          className="btn btn-quiet px-0"
         >
-          {theme === 'dark' ? <Sun size={13} aria-hidden="true" /> : <Moon size={13} aria-hidden="true" />}
-          <span className="hidden sm:inline">{theme === 'dark' ? 'Off-White' : 'Charcoal'}</span>
+          {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
         </button>
       </div>
     </header>

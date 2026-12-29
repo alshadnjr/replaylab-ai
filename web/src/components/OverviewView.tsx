@@ -1,43 +1,18 @@
-import React, { useState } from 'react';
-import {
-  ArrowCounterClockwise,
-  Check,
-  ClockCounterClockwise,
-  Copy,
-  Database,
-  Flask,
-  Terminal,
-} from '@phosphor-icons/react';
+import React from 'react';
+import { ArrowDown, Check, Scissors } from '@phosphor-icons/react';
 import { REPOSITORY_URL } from '../links';
-
-const INSTALL = `git clone ${REPOSITORY_URL}.git
-cd replaylab-ai
-npm install
-npm run build
-npm start`;
+import { INSTALL, connectSnippet } from '../snippets';
+import { CodeBlock } from './CodeBlock';
 
 interface OverviewViewProps {
   proxyBaseUrl: string;
   publicDemo: boolean;
-  testCount: number;
-  hasDemoRuns: boolean;
   demoLoading: boolean;
-  onOpenTraces: () => void;
-  onOpenTests: () => void;
-  onLoadDemo: () => void;
+  onOpenFailedRun: () => void;
+  onOpenSetup: () => void;
   onOpenPrivacy: () => void;
   onOpenTerms: () => void;
 }
-
-const SNIPPET = `import OpenAI from 'openai';
-
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  baseURL: 'http://127.0.0.1:4100/v1',
-  defaultHeaders: {
-    'x-replaylab-run-name': 'refund-triage-agent',
-  },
-});`;
 
 const COMPARISON_ROWS = [
   {
@@ -82,378 +57,319 @@ const COMPARISON_ROWS = [
   },
 ];
 
+const COMPARISON_HEADINGS = ['Tool', 'How it records', 'Where data lives', 'Replay', 'CI', 'What you run'];
+
+const SAFETY = [
+  {
+    title: 'Recordings stay on your computer.',
+    text: 'They are saved in one local file. Replaylab sends no usage data to anyone.',
+  },
+  {
+    title: 'Keys and card numbers are masked before saving.',
+    text: 'This cannot catch everything. Names and unusual secrets stay in, so read a test file before you commit it.',
+  },
+  {
+    title: 'Replay never runs your tools.',
+    text: 'It uses the recorded tool results again. A tool that was never recorded gets a marked placeholder.',
+  },
+  {
+    title: 'Tests in CI do run your agent’s own tools.',
+    text: 'Send tool calls to the recording when you want those replaced too. The README shows how.',
+  },
+];
+
+/** The hero shows the product's subject: a real sample run, failed, on crumpled paper. */
+function FailedRunSheet() {
+  return (
+    <figure
+      aria-label="Sample of a failed agent run"
+      className="sheet sheet-crumpled rl-land rl-land-angle px-7 py-9 sm:px-10 sm:py-12"
+    >
+      <div className="flex items-baseline justify-between gap-4 border-b-2 border-current pb-3">
+        <span className="text-base font-semibold">Refund support agent</span>
+        <span className="font-mono text-xs font-semibold text-[var(--sheet-err)]">Failed</span>
+      </div>
+      <dl className="mt-5 space-y-5 text-sm">
+        <div>
+          <dt className="font-medium text-[var(--sheet-muted)]">Customer</dt>
+          <dd className="mt-1">Order ORD-9041 arrived damaged. Should we refund it?</dd>
+        </div>
+        <div>
+          <dt className="font-medium text-[var(--sheet-muted)]">Tool, lookup_order</dt>
+          <dd className="mt-1 font-mono text-xs">damaged_on_arrival, 84.5 USD</dd>
+        </div>
+        <div>
+          <dt className="font-medium text-[var(--sheet-muted)]">Agent</dt>
+          <dd className="mt-1 break-all font-mono text-xs leading-relaxed">
+            Sure! Here is the refund payload:
+            <br />
+            {'{"orderId":"ORD-9041","eligible":true,"refundAmountUsd":84.'}
+          </dd>
+        </div>
+      </dl>
+      <figcaption className="mt-5 flex items-start gap-2 border-t border-dashed border-current pt-3 text-xs font-medium text-[var(--sheet-err)]">
+        <Scissors size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+        The JSON is cut off, so the next program crashed.
+      </figcaption>
+    </figure>
+  );
+}
+
+function DiffLine({ kind, children }: { kind: 'old' | 'new'; children: React.ReactNode }) {
+  return (
+    <div
+      className="flex gap-3 whitespace-pre-wrap break-words"
+      style={{ color: kind === 'old' ? 'var(--sheet-err)' : 'var(--sheet-ok)' }}
+    >
+      <span aria-hidden="true">{kind === 'old' ? '-' : '+'}</span>
+      <span className="sr-only">{kind === 'old' ? 'Before:' : 'After:'}</span>
+      <span className="min-w-0">{children}</span>
+    </div>
+  );
+}
+
+const STEPS = [
+  {
+    title: 'Record',
+    text: 'Point your OpenAI client at Replaylab. Every model call and tool result is saved, in order, with timings and tokens.',
+    proof: (
+      <>
+        <p className="mb-3 font-sans text-sm font-medium text-[var(--sheet-muted)]">
+          The only change in your agent
+        </p>
+        <DiffLine kind="old">{"baseURL: 'https://api.openai.com/v1'"}</DiffLine>
+        <DiffLine kind="new">{"baseURL: 'http://127.0.0.1:4100/v1'"}</DiffLine>
+      </>
+    ),
+  },
+  {
+    title: 'Replay',
+    text: 'Open the step that broke and try another prompt or model. The recorded tool results are used again, so no real refund goes out.',
+    proof: (
+      <>
+        <p className="mb-3 font-sans text-sm font-medium text-[var(--sheet-muted)]">
+          A stricter prompt at step 3
+        </p>
+        <DiffLine kind="old">Look up orders and return refund eligibility.</DiffLine>
+        <DiffLine kind="new">Respond with STRICT valid JSON matching the schema.</DiffLine>
+        <p className="mt-4 break-all border-t border-[var(--sheet-line)] pt-4">
+          {'{"orderId":"ORD-9041","eligible":true,"refundAmountUsd":84.5,"currency":"USD"}'}
+        </p>
+      </>
+    ),
+  },
+  {
+    title: 'Test',
+    text: 'Save the fix as a test. In CI your real agent runs against the recorded replies: no API key, no cost, the same result every time.',
+    proof: (
+      <>
+        <p className="mb-3 font-sans text-sm font-medium text-[var(--sheet-muted)]">
+          Refund agent, sample test
+        </p>
+        <ul className="space-y-2.5">
+          {['The call succeeds', 'The answer is valid JSON', 'It mentions ORD-9041', 'It uses at most 1500 tokens'].map(
+            (rule) => (
+              <li key={rule} className="flex items-center gap-3 font-sans text-base">
+                <Check size={18} weight="bold" className="text-[var(--sheet-ok)]" aria-hidden="true" />
+                {rule}
+              </li>
+            )
+          )}
+        </ul>
+      </>
+    ),
+  },
+];
+
 export function OverviewView({
   proxyBaseUrl,
   publicDemo,
-  testCount,
-  hasDemoRuns,
   demoLoading,
-  onOpenTraces,
-  onOpenTests,
-  onLoadDemo,
+  onOpenFailedRun,
+  onOpenSetup,
   onOpenPrivacy,
   onOpenTerms,
 }: OverviewViewProps) {
-  const [copiedSnippet, setCopiedSnippet] = useState(false);
-
-  // Visitors of the public demo first need the app itself.
-  const liveSnippet = publicDemo
-    ? INSTALL
-    : SNIPPET.replace('http://127.0.0.1:4100/v1', proxyBaseUrl);
-
-  const handleCopySnippet = async () => {
-    try {
-      await navigator.clipboard.writeText(liveSnippet);
-      setCopiedSnippet(true);
-      setTimeout(() => setCopiedSnippet(false), 1600);
-    } catch {
-      // Clipboard blocked
-    }
-  };
-
   return (
-    <main
-      style={{ backgroundColor: 'var(--rl-bg)' }}
-      className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden"
-    >
-      <div className="rl-panel-enter mx-auto w-full max-w-6xl space-y-10 px-4 py-7 sm:px-6 sm:py-10">
-        <section className="grid min-w-0 gap-8 lg:grid-cols-12 lg:items-start">
-          <div className="min-w-0 space-y-5 lg:col-span-7">
-            <h1
-              style={{ color: 'var(--rl-ink)' }}
-              className="min-w-0 break-words text-3xl font-semibold leading-tight tracking-tight sm:text-4xl"
-            >
-              Turn a failed agent run into a CI test.
-            </h1>
-
-            <p
-              style={{ color: 'var(--rl-muted)' }}
-              className="max-w-2xl text-sm leading-relaxed sm:text-base"
-            >
-              Change one line, the <code className="font-mono text-[0.95em]">baseURL</code>, and
-              Replaylab records every step your AI agent takes on your own computer. Find the step
-              that went wrong, try a fix without running real tools, and save it as a test that
-              runs your real agent in CI.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={onOpenTraces}
-                style={{
-                  backgroundColor: 'var(--rl-accent)',
-                  color: 'var(--rl-accent-ink)',
-                }}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium"
+    <main className="min-w-0 flex-1 overflow-y-auto overflow-x-clip">
+      <div className="rl-paper">
+        <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8">
+          <section className="grid items-center gap-12 pb-20 pt-12 lg:min-h-[calc(100vh-8rem)] lg:grid-cols-12 lg:gap-10 lg:pb-24">
+            <div className="min-w-0 lg:col-span-7">
+              <h1 className="rl-rise text-hero font-semibold text-[var(--rl-ink)]">
+                Turn a failed agent run into a CI test.
+              </h1>
+              <p
+                style={{ '--delay': '90ms' } as React.CSSProperties}
+                className="rl-rise mt-7 max-w-[34rem] text-lg text-[var(--rl-muted)]"
               >
-                <ClockCounterClockwise size={15} aria-hidden="true" />
-                <span>Open Traces Debugger</span>
-              </button>
-
-              {hasDemoRuns ? (
-                <button
-                  type="button"
-                  onClick={onOpenTests}
-                  style={{
-                    borderColor: 'var(--rl-border-strong)',
-                    backgroundColor: 'var(--rl-elevated)',
-                    color: 'var(--rl-ink)',
-                  }}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-[3px] border px-4 py-2 text-xs font-medium"
-                >
-                  <Flask size={15} aria-hidden="true" />
-                  <span>Inspect CI Tests ({testCount})</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onLoadDemo}
-                  disabled={demoLoading}
-                  style={{
-                    borderColor: 'var(--rl-border-strong)',
-                    backgroundColor: 'var(--rl-elevated)',
-                    color: 'var(--rl-ink)',
-                  }}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-[3px] border px-4 py-2 text-xs font-medium disabled:opacity-50"
-                >
-                  <Database size={15} aria-hidden="true" />
-                  <span>{demoLoading ? 'Seeding Samples...' : 'Load Sample Failures'}</span>
-                </button>
-              )}
-            </div>
-
-            <div
-              style={{
-                borderColor: 'var(--rl-border)',
-                backgroundColor: 'var(--rl-surface)',
-              }}
-              className="min-w-0 max-w-full overflow-hidden rounded-[3px] border"
-            >
+                Replaylab records your AI agent, lets you fix the step that broke, and keeps it
+                fixed.
+              </p>
               <div
-                style={{ borderColor: 'var(--rl-border)' }}
-                className="flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-2"
+                style={{ '--delay': '160ms' } as React.CSSProperties}
+                className="rl-rise mt-9 flex flex-wrap items-center gap-3"
               >
-                <span
-                  style={{ color: 'var(--rl-muted)' }}
-                  className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium"
-                >
-                  <Terminal
-                    size={13}
-                    style={{ color: 'var(--rl-accent)' }}
-                    className="shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{publicDemo
-                      ? 'Run it on your computer (Node.js 22.5 or newer)'
-                      : 'Point your OpenAI client at the local proxy'}</span>
-                </span>
                 <button
                   type="button"
-                  onClick={handleCopySnippet}
-                  style={{ color: 'var(--rl-muted)' }}
-                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-[2px] px-2.5 font-mono text-xs hover:underline"
+                  onClick={onOpenFailedRun}
+                  disabled={demoLoading}
+                  className="btn btn-primary btn-lg"
                 >
-                  {copiedSnippet ? (
-                    <Check size={12} style={{ color: 'var(--rl-ok)' }} aria-hidden="true" />
-                  ) : (
-                    <Copy size={12} aria-hidden="true" />
-                  )}
-                  <span>{copiedSnippet ? 'Copied' : 'Copy'}</span>
+                  {demoLoading ? 'Loading samples...' : 'Open a failed run'}
+                </button>
+                <button type="button" onClick={onOpenSetup} className="btn btn-lg">
+                  Set up with my agent
                 </button>
               </div>
-              <pre
-                style={{ color: 'var(--rl-ink)', backgroundColor: 'var(--rl-elevated)' }}
-                className="w-full max-w-full overflow-x-auto p-3.5 font-mono text-xs leading-relaxed"
-              >
-                {liveSnippet}
-              </pre>
             </div>
-          </div>
+            <div className="mx-auto w-full max-w-[30rem] lg:col-span-5">
+              <FailedRunSheet />
+            </div>
+          </section>
 
-          <div
-            style={{
-              borderColor: 'var(--rl-border)',
-              backgroundColor: 'var(--rl-surface)',
-            }}
-            className="min-w-0 rounded-[3px] border lg:col-span-5"
-          >
-            <div
-              style={{ borderColor: 'var(--rl-border)' }}
-              className="flex items-center justify-between border-b px-4 py-2.5"
-            >
-              <span style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
-                Debugging Lifecycle
-              </span>
-              <ArrowCounterClockwise
-                size={14}
-                style={{ color: 'var(--rl-accent)' }}
-                aria-hidden="true"
-              />
+          <section aria-labelledby="how-title" className="pb-24">
+            <div className="flex items-end justify-between gap-6 pb-8">
+              <h2 id="how-title" className="max-w-[18ch] text-2xl font-semibold">
+                Three steps from crumpled to clean
+              </h2>
+              <ArrowDown size={28} className="mb-1 shrink-0 text-[var(--rl-accent)]" aria-hidden="true" />
             </div>
-            <ol className="divide-y divide-[var(--rl-border)]">
-              <li className="px-4 py-3">
-                <div className="flex items-baseline gap-2.5">
-                  <span
-                    style={{ color: 'var(--rl-accent)' }}
-                    className="font-mono text-xs font-semibold tabular-nums"
+            <ol className="rl-stack space-y-6">
+              {STEPS.map((step, index) => (
+                <li key={step.title} style={{ '--i': index } as React.CSSProperties}>
+                  <article
+                    style={{ '--crumple': [1, 0.45, 0][index] } as React.CSSProperties}
+                    className="sheet grid gap-8 px-6 py-9 sm:px-12 sm:py-14 lg:min-h-[25rem] lg:grid-cols-2 lg:items-center lg:gap-16"
                   >
-                    01
-                  </span>
-                  <div className="min-w-0">
-                    <div style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
-                      Record Multi-Step Runs Locally
+                    <div>
+                      <h3 className="flex items-baseline gap-4 text-2xl font-semibold">
+                        <span className="font-mono font-medium text-[var(--sheet-accent)]">
+                          {index + 1}
+                        </span>
+                        {step.title}
+                      </h3>
+                      <p className="mt-4 max-w-[36ch] text-lg font-normal text-[var(--sheet-muted)]">
+                        {step.text}
+                      </p>
                     </div>
-                    <p
-                      style={{ color: 'var(--rl-muted)' }}
-                      className="mt-1 text-xs leading-relaxed"
+                    <div
+                      style={{ backgroundColor: 'var(--sheet-bg)', borderColor: 'var(--sheet-line)' }}
+                      className="min-w-0 rounded-ctl border p-5 font-mono text-xs leading-relaxed sm:p-7"
                     >
-                      Every <code className="font-mono text-xs">/v1/chat/completions</code>{' '}
-                      turn, SSE stream, latency metric, and tool stub writes to SQLite with secrets
-                      redacted beforehand.
-                    </p>
-                  </div>
-                </div>
-              </li>
-              <li className="px-4 py-3">
-                <div className="flex items-baseline gap-2.5">
-                  <span
-                    style={{ color: 'var(--rl-accent)' }}
-                    className="font-mono text-xs font-semibold tabular-nums"
-                  >
-                    02
-                  </span>
-                  <div className="min-w-0">
-                    <div style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
-                      Inspect Every Prompt &amp; Tool Stub
+                      {step.proof}
                     </div>
-                    <p
-                      style={{ color: 'var(--rl-muted)' }}
-                      className="mt-1 text-xs leading-relaxed"
-                    >
-                      Walk step-by-step through system messages, model tool calls, redacted headers,
-                      and token breakdowns with keyboard navigation (
-                      <code className="font-mono text-xs">j</code> /{' '}
-                      <code className="font-mono text-xs">k</code>).
-                    </p>
-                  </div>
-                </div>
-              </li>
-              <li className="px-4 py-3">
-                <div className="flex items-baseline gap-2.5">
-                  <span
-                    style={{ color: 'var(--rl-accent)' }}
-                    className="font-mono text-xs font-semibold tabular-nums"
-                  >
-                    03
-                  </span>
-                  <div className="min-w-0">
-                    <div style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
-                      Fork Step k Without Live Side Effects
-                    </div>
-                    <p
-                      style={{ color: 'var(--rl-muted)' }}
-                      className="mt-1 text-xs leading-relaxed"
-                    >
-                      Edit the prompt or switch models at any step. Recorded tool outputs are
-                      injected automatically so real side-effect functions never run again.
-                    </p>
-                  </div>
-                </div>
-              </li>
-              <li className="px-4 py-3">
-                <div className="flex items-baseline gap-2.5">
-                  <span
-                    style={{ color: 'var(--rl-accent)' }}
-                    className="font-mono text-xs font-semibold tabular-nums"
-                  >
-                    04
-                  </span>
-                  <div className="min-w-0">
-                    <div style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
-                      Lock the Fix as a CI Regression Test
-                    </div>
-                    <p
-                      style={{ color: 'var(--rl-muted)' }}
-                      className="mt-1 text-xs leading-relaxed"
-                    >
-                      Save assertions (<code className="font-mono text-xs">json_valid</code>,{' '}
-                      <code className="font-mono text-xs">contains_text</code>,{' '}
-                      <code className="font-mono text-xs">max_tokens</code>) to{' '}
-                      <code className="font-mono text-xs">.replaylab/tests/</code>. In CI,{' '}
-                      <code className="font-mono text-xs">test --agent</code> starts your real
-                      agent, plays back the recorded model replies, and fails if it behaves
-                      differently.
-                    </p>
-                  </div>
-                </div>
-              </li>
+                  </article>
+                </li>
+              ))}
             </ol>
-          </div>
-        </section>
+          </section>
 
-        <section className="min-w-0 space-y-3">
-          <div>
-            <h2 style={{ color: 'var(--rl-ink)' }} className="text-base font-semibold">
-              How Replaylab Compares
-            </h2>
-            <p style={{ color: 'var(--rl-muted)' }} className="mt-1 text-xs">
-              Based on each project's public documentation when this page was written. Projects
-              change, so check their own sites before you decide.
-            </p>
-          </div>
-
-          <div
-            style={{
-              borderColor: 'var(--rl-border)',
-              backgroundColor: 'var(--rl-elevated)',
-            }}
-            tabIndex={0}
-            role="region"
-            aria-label="Comparison table"
-            className="w-full max-w-full overflow-x-auto rounded-[3px] border"
+          <section
+            aria-labelledby="safety-title"
+            className="rl-reveal grid gap-10 border-t border-[var(--rl-border-strong)] py-20 lg:grid-cols-12"
           >
-            <table className="w-full min-w-[720px] border-collapse text-left text-xs">
-              <thead>
-                <tr
-                  style={{
-                    borderColor: 'var(--rl-border)',
-                    backgroundColor: 'var(--rl-surface)',
-                    color: 'var(--rl-muted)',
-                  }}
-                  className="border-b text-xs"
-                >
-                  <th scope="col" className="px-3.5 py-2.5 font-semibold">Tool</th>
-                  <th scope="col" className="px-3.5 py-2.5 font-semibold">Capture Model</th>
-                  <th scope="col" className="px-3.5 py-2.5 font-semibold">Persistence</th>
-                  <th scope="col" className="px-3.5 py-2.5 font-semibold">Replay Isolation</th>
-                  <th scope="col" className="px-3.5 py-2.5 font-semibold">CI / Evals</th>
-                  <th scope="col" className="px-3.5 py-2.5 font-semibold">Runtime Footprint</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--rl-border)]">
-                {COMPARISON_ROWS.map((row, idx) => (
-                  <tr
-                    key={row.tool}
-                    style={
-                      idx === 0
-                        ? { backgroundColor: 'var(--rl-accent-soft)' }
-                        : { backgroundColor: 'transparent' }
-                    }
-                  >
-                    <td
-                      style={{ color: idx === 0 ? 'var(--rl-accent)' : 'var(--rl-ink)' }}
-                      className="whitespace-nowrap px-3.5 py-2.5 font-mono text-xs font-semibold"
-                    >
-                      {row.tool}
-                    </td>
-                    <td style={{ color: 'var(--rl-ink)' }} className="px-3.5 py-2.5">
-                      {row.capture}
-                    </td>
-                    <td style={{ color: 'var(--rl-ink)' }} className="px-3.5 py-2.5">
-                      {row.storage}
-                    </td>
-                    <td style={{ color: 'var(--rl-ink)' }} className="px-3.5 py-2.5">
-                      {row.replaySafety}
-                    </td>
-                    <td style={{ color: 'var(--rl-ink)' }} className="px-3.5 py-2.5">
-                      {row.ciWorkflow}
-                    </td>
-                    <td style={{ color: 'var(--rl-muted)' }} className="px-3.5 py-2.5">
-                      {row.footprint}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+            <h2 id="safety-title" className="max-w-[14ch] text-2xl font-semibold lg:col-span-5">
+              What happens to your data
+            </h2>
+            <ul className="space-y-7 lg:col-span-7">
+              {SAFETY.map((item) => (
+                <li key={item.title} className="max-w-[60ch]">
+                  <strong className="block text-lg font-semibold">{item.title}</strong>
+                  <span className="mt-1 block text-base text-[var(--rl-muted)]">{item.text}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-        <footer
-          style={{ borderColor: 'var(--rl-border)', color: 'var(--rl-muted)' }}
-          className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs"
-        >
-          <div>
-            Replaylab AI (<code className="font-mono text-xs">replaylab-ai</code>) binds locally
-            to <code className="font-mono text-xs">127.0.0.1</code> by default and includes
-            labelled offline sample runs for evaluation.
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenPrivacy}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center px-2 underline hover:text-[var(--rl-ink)]"
+          <section
+            aria-labelledby="connect-title"
+            className="rl-reveal grid items-center gap-10 border-t border-[var(--rl-border-strong)] py-20 lg:grid-cols-2"
+          >
+            <div>
+              <h2 id="connect-title" className="max-w-[16ch] text-2xl font-semibold">
+                {publicDemo ? 'Run it on your computer' : 'Change one line'}
+              </h2>
+              <p className="mt-4 max-w-[46ch] text-base text-[var(--rl-muted)]">
+                {publicDemo
+                  ? 'It is free and open source. You need Node.js 22.5 or newer. There is no Docker and no database to install.'
+                  : 'New runs appear in the app by themselves. It works with streaming too.'}
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <button type="button" onClick={onOpenSetup} className="btn btn-primary btn-lg">
+                  Start the setup
+                </button>
+                <a href={REPOSITORY_URL} className="btn btn-lg">
+                  Read the guide on GitHub
+                </a>
+              </div>
+            </div>
+            <CodeBlock
+              title={publicDemo ? 'Install and start' : 'Node.js'}
+              code={publicDemo ? INSTALL : connectSnippet('node', proxyBaseUrl)}
+            />
+          </section>
+
+          <section
+            aria-labelledby="compare-title"
+            className="border-t border-[var(--rl-border-strong)] py-20"
+          >
+            <h2 id="compare-title" className="text-xl font-semibold">
+              Compared with other tools
+            </h2>
+            <p className="mt-2 max-w-[70ch] text-sm text-[var(--rl-muted)]">
+              Based on each project&apos;s public documentation when this page was written.
+              Projects change, so check their own sites before you decide.
+            </p>
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Comparison table"
+              className="panel mt-6 w-full overflow-x-auto"
             >
-              Privacy Policy (Draft)
-            </button>
-            <button
-              type="button"
-              onClick={onOpenTerms}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center px-2 underline hover:text-[var(--rl-ink)]"
-            >
-              Terms of Use (Draft)
-            </button>
-          </div>
-        </footer>
+              <table className="w-full min-w-[860px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--rl-border-strong)] text-[var(--rl-muted)]">
+                    {COMPARISON_HEADINGS.map((heading) => (
+                      <th key={heading} scope="col" className="px-4 py-3 font-medium">
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--rl-border)]">
+                  {COMPARISON_ROWS.map((row, index) => (
+                    <tr key={row.tool} className={index === 0 ? 'bg-[var(--rl-accent-soft)]' : ''}>
+                      <th scope="row" className="px-4 py-3 font-semibold">
+                        {row.tool}
+                      </th>
+                      <td className="px-4 py-3">{row.capture}</td>
+                      <td className="px-4 py-3">{row.storage}</td>
+                      <td className="px-4 py-3">{row.replaySafety}</td>
+                      <td className="px-4 py-3">{row.ciWorkflow}</td>
+                      <td className="px-4 py-3">{row.footprint}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-[var(--rl-border-strong)] py-6 text-sm text-[var(--rl-muted)]">
+            <span>Replaylab AI, open source under the MIT licence.</span>
+            <span className="flex flex-wrap gap-x-6">
+              <button type="button" onClick={onOpenPrivacy} className="link text-[var(--rl-ink)]">
+                Privacy (draft)
+              </button>
+              <button type="button" onClick={onOpenTerms} className="link text-[var(--rl-ink)]">
+                Terms (draft)
+              </button>
+              <a href={REPOSITORY_URL} className="link text-[var(--rl-ink)]">
+                GitHub
+              </a>
+            </span>
+          </footer>
+        </div>
       </div>
     </main>
   );

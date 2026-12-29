@@ -29,7 +29,7 @@ export function ConfirmModal({
           backgroundColor: 'var(--rl-elevated)',
           color: 'var(--rl-ink)',
         }}
-        className="rl-panel-enter w-full max-w-md rounded-[4px] border"
+        className="rl-panel-enter w-full max-w-md rounded-panel border"
       >
         <div
           style={{ borderColor: 'var(--rl-border)' }}
@@ -47,7 +47,7 @@ export function ConfirmModal({
             onClick={onCancel}
             aria-label="Close confirmation dialog"
             style={{ color: 'var(--rl-muted)' }}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[3px]"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-ctl"
           >
             <X size={16} aria-hidden="true" />
           </button>
@@ -71,7 +71,7 @@ export function ConfirmModal({
               backgroundColor: 'var(--rl-surface)',
               color: 'var(--rl-ink)',
             }}
-            className="min-h-[44px] whitespace-nowrap rounded-[3px] border px-4 py-2 text-xs font-medium"
+            className="min-h-[44px] whitespace-nowrap rounded-ctl border px-4 py-2 text-xs font-medium"
           >
             {cancelLabel}
           </button>
@@ -82,9 +82,9 @@ export function ConfirmModal({
             style={{
               borderColor: 'var(--rl-err)',
               backgroundColor: 'var(--rl-err)',
-              color: 'var(--rl-accent-ink)',
+              color: 'var(--rl-cta-ink)',
             }}
-            className="min-h-[44px] whitespace-nowrap rounded-[3px] border px-4 py-2 text-xs font-medium disabled:opacity-50"
+            className="min-h-[44px] whitespace-nowrap rounded-ctl border px-4 py-2 text-xs font-medium disabled:opacity-50"
           >
             {busy ? 'Working...' : confirmLabel}
           </button>

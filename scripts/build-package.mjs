@@ -53,7 +53,10 @@ fs.writeFileSync(
     ],
     ['- [ ] Publish to npm\n', ''],
     npxCommand,
-    ['](docs/screenshot', '](https://raw.githubusercontent.com/alshadnjr/replaylab-ai/main/docs/screenshot'],
+    ...['](docs/screenshot', '](docs/demo', '"docs/logo'].map((start) => [
+      start,
+      start.replace('docs/', 'https://raw.githubusercontent.com/alshadnjr/replaylab-ai/main/docs/'),
+    ]),
   ])
 );
 const assets = path.join(out, 'web/dist/assets');

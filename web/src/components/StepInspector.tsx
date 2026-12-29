@@ -17,12 +17,11 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
         role="status"
         aria-busy="true"
         aria-label="Loading step inspection"
-        className="flex-1 overflow-y-auto p-5"
-        style={{ backgroundColor: 'var(--rl-bg)' }}
+        className="panel flex-1 p-5"
       >
         <div className="mb-4 flex items-center justify-between gap-2">
-          <div style={{ backgroundColor: 'var(--rl-hover)' }} className="h-4 w-56 rounded-[2px]" />
-          <div style={{ backgroundColor: 'var(--rl-hover)' }} className="h-7 w-48 rounded-[2px]" />
+          <div style={{ backgroundColor: 'var(--rl-hover)' }} className="h-4 w-56 rounded-chip" />
+          <div style={{ backgroundColor: 'var(--rl-hover)' }} className="h-7 w-48 rounded-chip" />
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           {[0, 1].map((col) => (
@@ -32,19 +31,19 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                 borderColor: 'var(--rl-border)',
                 backgroundColor: 'var(--rl-surface)',
               }}
-              className="space-y-3 rounded-[3px] border p-4"
+              className="space-y-3 rounded-ctl border p-4"
             >
               <div
                 style={{ backgroundColor: 'var(--rl-hover)' }}
-                className="h-3.5 w-36 rounded-[2px]"
+                className="h-3.5 w-36 rounded-chip"
               />
               <div
                 style={{ backgroundColor: 'var(--rl-hover)' }}
-                className="h-24 w-full rounded-[2px]"
+                className="h-24 w-full rounded-chip"
               />
               <div
                 style={{ backgroundColor: 'var(--rl-hover)' }}
-                className="h-16 w-full rounded-[2px]"
+                className="h-16 w-full rounded-chip"
               />
             </div>
           ))}
@@ -56,8 +55,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
   if (!step) {
     return (
       <div
-        style={{ color: 'var(--rl-muted)', backgroundColor: 'var(--rl-bg)' }}
-        className="p-6 text-center text-xs"
+        className="panel p-6 text-center text-sm text-[var(--rl-muted)]"
       >
         Select a step above to inspect its messages, tool calls, and response.
       </div>
@@ -76,8 +74,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
 
   return (
     <div
-      style={{ backgroundColor: 'var(--rl-bg)' }}
-      className="flex-1 overflow-y-auto p-4 sm:p-5"
+      className="panel flex-1 p-4 sm:p-5"
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div
@@ -85,7 +82,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
           className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums"
         >
           <span style={{ color: 'var(--rl-ink)' }} className="font-semibold">
-            Step {step.stepIndex + 1} Details
+            Step {step.stepIndex + 1}
           </span>
           <span aria-hidden="true">/</span>
           <span>{step.model}</span>
@@ -100,7 +97,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                 backgroundColor: 'var(--rl-surface)',
                 color: 'var(--rl-muted)',
               }}
-              className="rounded-[2px] border px-1.5 py-0.5 text-xs"
+              className="rounded-chip border px-1.5 py-0.5 text-xs"
             >
               SSE Streamed
             </span>
@@ -112,7 +109,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
             borderColor: 'var(--rl-border)',
             backgroundColor: 'var(--rl-surface)',
           }}
-          className="flex items-center gap-1 rounded-[3px] border p-0.5"
+          className="flex items-center gap-1 rounded-ctl border p-0.5"
           role="tablist"
           aria-label="Step inspection view mode"
         >
@@ -130,10 +127,10 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   }
                 : { color: 'var(--rl-muted)', borderColor: 'transparent' }
             }
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-3 py-2 text-xs font-medium"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-chip border px-3 py-2 text-xs font-medium"
           >
             <ChatText size={13} aria-hidden="true" />
-            <span>Trace View</span>
+            <span>Messages</span>
           </button>
           <button
             type="button"
@@ -149,10 +146,10 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   }
                 : { color: 'var(--rl-muted)', borderColor: 'transparent' }
             }
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-3 py-2 text-xs font-medium"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 whitespace-nowrap rounded-chip border px-3 py-2 text-xs font-medium"
           >
             <Code size={13} aria-hidden="true" />
-            <span>Raw JSON &amp; Headers</span>
+            <span>Raw JSON</span>
           </button>
         </div>
       </div>
@@ -164,7 +161,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
               borderColor: 'var(--rl-border)',
               backgroundColor: 'var(--rl-surface)',
             }}
-            className="rounded-[3px] border p-3.5"
+            className="rounded-ctl border p-3.5"
           >
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <h3 style={{ color: 'var(--rl-muted)' }} className="text-xs font-semibold">
@@ -193,7 +190,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   borderColor: 'var(--rl-accent)',
                   backgroundColor: 'var(--rl-elevated)',
                 }}
-                className="rounded-[3px] border p-3"
+                className="rounded-ctl border p-3"
               >
                 <div
                   style={{ color: 'var(--rl-accent)' }}
@@ -218,7 +215,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                       borderColor: 'var(--rl-border)',
                       backgroundColor: 'var(--rl-elevated)',
                     }}
-                    className="rounded-[2px] border p-2.5"
+                    className="rounded-chip border p-2.5"
                   >
                     <div
                       style={{ color: 'var(--rl-muted)' }}
@@ -247,7 +244,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                               borderColor: 'var(--rl-border)',
                               backgroundColor: 'var(--rl-surface)',
                             }}
-                            className="rounded-[2px] border p-2 font-mono text-xs"
+                            className="rounded-chip border p-2 font-mono text-xs"
                           >
                             <span style={{ color: 'var(--rl-accent)' }} className="font-semibold">
                               {tc.function.name}
@@ -270,7 +267,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
               borderColor: 'var(--rl-border)',
               backgroundColor: 'var(--rl-surface)',
             }}
-            className="rounded-[3px] border p-3.5"
+            className="rounded-ctl border p-3.5"
           >
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <h3 style={{ color: 'var(--rl-muted)' }} className="text-xs font-semibold">
@@ -306,7 +303,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   backgroundColor: 'var(--rl-err-soft)',
                   color: 'var(--rl-err)',
                 }}
-                className="mb-3 rounded-[2px] border p-3 font-mono text-xs"
+                className="mb-3 rounded-chip border p-3 font-mono text-xs"
               >
                 {step.errorMessage}
               </div>
@@ -321,7 +318,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                       borderColor: 'var(--rl-warn)',
                       backgroundColor: 'var(--rl-warn-soft)',
                     }}
-                    className="rounded-[2px] border p-2.5"
+                    className="rounded-chip border p-2.5"
                   >
                     <div
                       style={{ color: 'var(--rl-warn)' }}
@@ -347,7 +344,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                   backgroundColor: 'var(--rl-elevated)',
                   color: 'var(--rl-ink)',
                 }}
-                className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-[2px] border p-3 font-mono text-xs leading-relaxed"
+                className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-chip border p-3 font-mono text-xs leading-relaxed"
               >
                 {step.assistantText}
               </pre>
@@ -360,7 +357,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                     backgroundColor: 'var(--rl-elevated)',
                     color: 'var(--rl-muted)',
                   }}
-                  className="rounded-[2px] border p-3 font-mono text-xs"
+                  className="rounded-chip border p-3 font-mono text-xs"
                 >
                   {step.kind === 'tool_stub'
                     ? 'Tool result injected before subsequent LLM request.'
@@ -378,7 +375,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
               backgroundColor: 'var(--rl-ok-soft)',
               color: 'var(--rl-ok)',
             }}
-            className="flex items-center gap-2 rounded-[2px] border px-3 py-2 text-xs font-medium"
+            className="flex items-center gap-2 rounded-chip border px-3 py-2 text-xs font-medium"
           >
             <ShieldCheck size={14} aria-hidden="true" />
             <span>
@@ -392,7 +389,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                 borderColor: 'var(--rl-border)',
                 backgroundColor: 'var(--rl-surface)',
               }}
-              className="rounded-[3px] border p-3"
+              className="rounded-ctl border p-3"
             >
               <div
                 style={{ color: 'var(--rl-muted)' }}
@@ -416,7 +413,7 @@ export function StepInspector({ step, loading = false }: StepInspectorProps) {
                 borderColor: 'var(--rl-border)',
                 backgroundColor: 'var(--rl-surface)',
               }}
-              className="rounded-[3px] border p-3"
+              className="rounded-ctl border p-3"
             >
               <div
                 style={{ color: 'var(--rl-muted)' }}

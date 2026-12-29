@@ -193,7 +193,7 @@ export function ReplayModal({
           backgroundColor: 'var(--rl-elevated)',
           color: 'var(--rl-ink)',
         }}
-        className="rl-panel-enter flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[4px] border"
+        className="rl-panel-enter flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-panel border"
       >
         <div
           style={{ borderColor: 'var(--rl-border)' }}
@@ -219,7 +219,7 @@ export function ReplayModal({
             onClick={onClose}
             aria-label="Close replay modal"
             style={{ color: 'var(--rl-muted)' }}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px]"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-chip"
           >
             <X size={16} aria-hidden="true" />
           </button>
@@ -239,7 +239,7 @@ export function ReplayModal({
                 backgroundColor: 'var(--rl-accent-soft)',
                 color: 'var(--rl-ink)',
               }}
-              className="flex items-start gap-2 rounded-[3px] border px-3 py-2 text-xs"
+              className="flex items-start gap-2 rounded-ctl border px-3 py-2 text-xs"
             >
               <Wrench
                 size={14}
@@ -272,7 +272,7 @@ export function ReplayModal({
                     backgroundColor: 'var(--rl-elevated)',
                     color: 'var(--rl-ink)',
                   }}
-                  className="min-h-[44px] w-full rounded-[3px] border px-3 py-2 font-mono text-xs"
+                  className="min-h-[44px] w-full rounded-ctl border px-3 py-2 font-mono text-xs"
                 />
                 <datalist id="replaylab-models">
                   {COMMON_MODELS.map((m) => (
@@ -299,7 +299,7 @@ export function ReplayModal({
                     backgroundColor: 'var(--rl-elevated)',
                     color: 'var(--rl-ink)',
                   }}
-                  className="min-h-[44px] w-full rounded-[3px] border px-3 py-2 font-mono text-xs tabular-nums"
+                  className="min-h-[44px] w-full rounded-ctl border px-3 py-2 font-mono text-xs tabular-nums"
                 />
               </label>
             </div>
@@ -316,7 +316,7 @@ export function ReplayModal({
                       borderColor: 'var(--rl-border)',
                       backgroundColor: 'var(--rl-surface)',
                     }}
-                    className="rounded-[3px] border p-2.5"
+                    className="rounded-ctl border p-2.5"
                   >
                     <div
                       style={{ color: 'var(--rl-muted)' }}
@@ -340,7 +340,7 @@ export function ReplayModal({
                         backgroundColor: 'var(--rl-elevated)',
                         color: 'var(--rl-ink)',
                       }}
-                      className="w-full rounded-[2px] border p-2 font-mono text-xs"
+                      className="w-full rounded-chip border p-2 font-mono text-xs"
                     />
                   </div>
                 ))}
@@ -353,7 +353,7 @@ export function ReplayModal({
                   borderColor: 'var(--rl-border)',
                   backgroundColor: 'var(--rl-surface)',
                 }}
-                className="rounded-[3px] border"
+                className="rounded-ctl border"
               >
                 <button
                   type="button"
@@ -377,7 +377,7 @@ export function ReplayModal({
                         backgroundColor: 'var(--rl-warn-soft)',
                         color: 'var(--rl-warn)',
                       }}
-                      className="rounded-[2px] border px-1.5 py-0.5 font-mono text-xs font-medium"
+                      className="rounded-chip border px-1.5 py-0.5 font-mono text-xs font-medium"
                     >
                       {modifiedOverrides.length} modified
                     </span>
@@ -406,7 +406,7 @@ export function ReplayModal({
                             borderColor: isModified ? 'var(--rl-warn)' : 'var(--rl-border)',
                             backgroundColor: 'var(--rl-bg)',
                           }}
-                          className="space-y-2 rounded-[3px] border p-2.5"
+                          className="space-y-2 rounded-ctl border p-2.5"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
@@ -424,7 +424,7 @@ export function ReplayModal({
                                     backgroundColor: 'var(--rl-warn-soft)',
                                     color: 'var(--rl-warn)',
                                   }}
-                                  className="rounded-[2px] border px-1.5 py-0.5 font-mono text-xs"
+                                  className="rounded-chip border px-1.5 py-0.5 font-mono text-xs"
                                 >
                                   Modified
                                 </span>
@@ -446,7 +446,7 @@ export function ReplayModal({
                                   backgroundColor: 'var(--rl-surface)',
                                   color: 'var(--rl-ink)',
                                 }}
-                                className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-[2px] border px-2.5 text-xs"
+                                className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-chip border px-2.5 text-xs"
                               >
                                 <ArrowCounterClockwise size={12} aria-hidden="true" />
                                 <span>Reset</span>
@@ -487,7 +487,7 @@ export function ReplayModal({
                                             color: 'var(--rl-muted)',
                                           }
                                     }
-                                    className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] border px-2.5 text-xs font-medium hover:text-[var(--rl-ink)]"
+                                    className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-chip border px-2.5 text-xs font-medium hover:text-[var(--rl-ink)]"
                                   >
                                     {presetMeta.label}
                                   </button>
@@ -510,7 +510,7 @@ export function ReplayModal({
                               backgroundColor: 'var(--rl-elevated)',
                               color: 'var(--rl-ink)',
                             }}
-                            className="w-full rounded-[2px] border p-2 font-mono text-xs"
+                            className="w-full rounded-chip border p-2 font-mono text-xs"
                           />
                         </div>
                       );
@@ -526,7 +526,7 @@ export function ReplayModal({
                 backgroundColor: 'var(--rl-surface)',
               }}
               hidden={publicDemo}
-              className="space-y-2 rounded-[3px] border p-3"
+              className="space-y-2 rounded-ctl border p-3"
             >
               <label htmlFor="replay-upstream-key" className="block" hidden={publicDemo}>
                 <span
@@ -549,7 +549,7 @@ export function ReplayModal({
                     backgroundColor: 'var(--rl-elevated)',
                     color: 'var(--rl-ink)',
                   }}
-                  className="min-h-[44px] w-full rounded-[2px] border px-3 py-2 font-mono text-xs"
+                  className="min-h-[44px] w-full rounded-chip border px-3 py-2 font-mono text-xs"
                 />
               </label>
 
@@ -582,7 +582,7 @@ export function ReplayModal({
                   backgroundColor: 'var(--rl-err-soft)',
                   color: 'var(--rl-err)',
                 }}
-                className="flex items-start gap-2 rounded-[2px] border px-3 py-2 font-mono text-xs"
+                className="flex items-start gap-2 rounded-chip border px-3 py-2 font-mono text-xs"
               >
                 <Warning size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
@@ -598,7 +598,7 @@ export function ReplayModal({
                   backgroundColor: 'var(--rl-surface)',
                   color: 'var(--rl-ink)',
                 }}
-                className="min-h-[44px] min-w-[44px] rounded-[3px] border px-4 py-2 text-xs font-medium"
+                className="min-h-[44px] min-w-[44px] rounded-ctl border px-4 py-2 text-xs font-medium"
               >
                 Cancel
               </button>
@@ -607,10 +607,10 @@ export function ReplayModal({
                 disabled={running}
                 onClick={handleRunReplay}
                 style={{
-                  backgroundColor: 'var(--rl-accent)',
-                  color: 'var(--rl-accent-ink)',
+                  backgroundColor: 'var(--rl-cta)',
+                  color: 'var(--rl-cta-ink)',
                 }}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium disabled:opacity-50"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl px-4 py-2 text-xs font-medium disabled:opacity-50"
               >
                 <Play size={13} weight="fill" aria-hidden="true" />
                 <span>{running ? 'Replaying...' : 'Run Replay'}</span>
@@ -629,7 +629,7 @@ export function ReplayModal({
                   borderColor: 'var(--rl-border-strong)',
                   backgroundColor: 'var(--rl-bg)',
                 }}
-                className="flex flex-1 flex-col items-center justify-center rounded-[3px] border border-dashed p-8 text-center"
+                className="flex flex-1 flex-col items-center justify-center rounded-ctl border border-dashed p-8 text-center"
               >
                 <p style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
                   Edit the messages, then click Run Replay
@@ -647,7 +647,7 @@ export function ReplayModal({
               <>
                 {comparison.simulation && (
                   <p
-                    className={`rounded-[3px] border px-3 py-2 text-xs ${
+                    className={`rounded-ctl border px-3 py-2 text-xs ${
                       comparison.simulation.fixApplied
                         ? 'border-[var(--rl-ok)] bg-[var(--rl-ok-soft)]'
                         : 'border-[var(--rl-warn)] bg-[var(--rl-warn-soft)]'
@@ -661,7 +661,7 @@ export function ReplayModal({
                     borderColor: 'var(--rl-border)',
                     backgroundColor: 'var(--rl-elevated)',
                   }}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border p-3"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-ctl border p-3"
                 >
                   <div className="flex items-center gap-2">
                     <RunStatusBadge status={comparison.originalRun.status} />
@@ -713,7 +713,7 @@ export function ReplayModal({
                       borderColor: 'var(--rl-border)',
                       backgroundColor: 'var(--rl-bg)',
                     }}
-                    className="flex gap-1 rounded-[3px] border p-0.5"
+                    className="flex gap-1 rounded-ctl border p-0.5"
                   >
                     <button
                       type="button"
@@ -722,12 +722,12 @@ export function ReplayModal({
                       style={
                         diffMode === 'split'
                           ? {
-                              backgroundColor: 'var(--rl-accent)',
-                              color: 'var(--rl-accent-ink)',
+                              backgroundColor: 'var(--rl-cta)',
+                              color: 'var(--rl-cta-ink)',
                             }
                           : { color: 'var(--rl-muted)' }
                       }
-                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] px-3 font-mono text-xs font-medium"
+                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-chip px-3 font-mono text-xs font-medium"
                     >
                       Side-by-Side
                     </button>
@@ -738,12 +738,12 @@ export function ReplayModal({
                       style={
                         diffMode === 'unified'
                           ? {
-                              backgroundColor: 'var(--rl-accent)',
-                              color: 'var(--rl-accent-ink)',
+                              backgroundColor: 'var(--rl-cta)',
+                              color: 'var(--rl-cta-ink)',
                             }
                           : { color: 'var(--rl-muted)' }
                       }
-                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[2px] px-3 font-mono text-xs font-medium"
+                      className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-chip px-3 font-mono text-xs font-medium"
                     >
                       Line Diff
                     </button>
@@ -756,7 +756,7 @@ export function ReplayModal({
                       borderColor: 'var(--rl-warn)',
                       backgroundColor: 'var(--rl-bg)',
                     }}
-                    className="space-y-2 rounded-[3px] border p-3"
+                    className="space-y-2 rounded-ctl border p-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span style={{ color: 'var(--rl-ink)' }} className="text-xs font-semibold">
@@ -768,7 +768,7 @@ export function ReplayModal({
                           backgroundColor: 'var(--rl-warn-soft)',
                           color: 'var(--rl-warn)',
                         }}
-                        className="rounded-[2px] border px-1.5 py-0.5 font-mono text-xs font-medium"
+                        className="rounded-chip border px-1.5 py-0.5 font-mono text-xs font-medium"
                       >
                         {comparison.modifiedToolStubs.length} Modified
                       </span>
@@ -790,7 +790,7 @@ export function ReplayModal({
                             backgroundColor: 'var(--rl-err-soft)',
                             color: 'var(--rl-err)',
                           }}
-                          className="max-h-20 overflow-auto whitespace-pre-wrap break-words rounded-[2px] px-2 py-1"
+                          className="max-h-20 overflow-auto whitespace-pre-wrap break-words rounded-chip px-2 py-1"
                         >
                           - {mod.originalOutput || '(empty recorded stub)'}
                         </div>
@@ -799,7 +799,7 @@ export function ReplayModal({
                             backgroundColor: 'var(--rl-ok-soft)',
                             color: 'var(--rl-ok)',
                           }}
-                          className="max-h-20 overflow-auto whitespace-pre-wrap break-words rounded-[2px] px-2 py-1"
+                          className="max-h-20 overflow-auto whitespace-pre-wrap break-words rounded-chip px-2 py-1"
                         >
                           + {mod.overriddenOutput}
                         </div>
@@ -815,7 +815,7 @@ export function ReplayModal({
                         borderColor: 'var(--rl-err)',
                         backgroundColor: 'var(--rl-bg)',
                       }}
-                      className="flex flex-col rounded-[3px] border"
+                      className="flex flex-col rounded-ctl border"
                     >
                       <div
                         style={{
@@ -839,7 +839,7 @@ export function ReplayModal({
                         borderColor: 'var(--rl-ok)',
                         backgroundColor: 'var(--rl-bg)',
                       }}
-                      className="flex flex-col rounded-[3px] border"
+                      className="flex flex-col rounded-ctl border"
                     >
                       <div
                         style={{
@@ -865,7 +865,7 @@ export function ReplayModal({
                       borderColor: 'var(--rl-border)',
                       backgroundColor: 'var(--rl-bg)',
                     }}
-                    className="max-h-72 flex-1 overflow-auto rounded-[3px] border p-2 font-mono text-xs"
+                    className="max-h-72 flex-1 overflow-auto rounded-ctl border p-2 font-mono text-xs"
                   >
                     {comparison.diffLines.map((line, i) => (
                       <div
@@ -906,10 +906,10 @@ export function ReplayModal({
                     type="button"
                     onClick={() => onSaveFixAsTest(comparison)}
                     style={{
-                      backgroundColor: 'var(--rl-accent)',
-                      color: 'var(--rl-accent-ink)',
+                      backgroundColor: 'var(--rl-cta)',
+                      color: 'var(--rl-cta-ink)',
                     }}
-                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl px-4 py-2 text-xs font-medium"
                   >
                     <Flask size={13} aria-hidden="true" />
                     <span>

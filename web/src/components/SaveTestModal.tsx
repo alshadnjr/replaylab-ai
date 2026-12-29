@@ -136,7 +136,7 @@ export function SaveTestModal({
           backgroundColor: 'var(--rl-elevated)',
           color: 'var(--rl-ink)',
         }}
-        className="rl-panel-enter flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[4px] border"
+        className="rl-panel-enter flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-panel border"
       >
         <div
           style={{ borderColor: 'var(--rl-border)' }}
@@ -153,7 +153,7 @@ export function SaveTestModal({
             onClick={onClose}
             aria-label="Close save test dialog"
             style={{ color: 'var(--rl-muted)' }}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px]"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-chip"
           >
             <X size={16} aria-hidden="true" />
           </button>
@@ -161,7 +161,7 @@ export function SaveTestModal({
 
         <div className="space-y-4 overflow-y-auto p-5">
           {isFailedOriginal && (
-            <p className="rounded-[3px] border border-[var(--rl-warn)] bg-[var(--rl-warn-soft)] px-3 py-2 text-xs">
+            <p className="rounded-ctl border border-[var(--rl-warn)] bg-[var(--rl-warn-soft)] px-3 py-2 text-xs">
               This run failed, so its test may fail too. To save the fixed behaviour, use Replay
               first and save the result.
             </p>
@@ -182,7 +182,7 @@ export function SaveTestModal({
                 backgroundColor: 'var(--rl-bg)',
                 color: 'var(--rl-ink)',
               }}
-              className="min-h-[44px] w-full rounded-[3px] border px-3 py-2 text-xs"
+              className="min-h-[44px] w-full rounded-ctl border px-3 py-2 text-xs"
             />
           </label>
 
@@ -200,7 +200,7 @@ export function SaveTestModal({
                 backgroundColor: 'var(--rl-bg)',
                 color: 'var(--rl-ink)',
               }}
-              className="min-h-[44px] w-full rounded-[3px] border px-3 py-2 text-xs"
+              className="min-h-[44px] w-full rounded-ctl border px-3 py-2 text-xs"
             />
           </label>
 
@@ -217,7 +217,7 @@ export function SaveTestModal({
                   backgroundColor: 'var(--rl-surface)',
                   color: 'var(--rl-ink)',
                 }}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-[3px] border px-3 text-xs font-medium"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-ctl border px-3 text-xs font-medium"
               >
                 <Plus size={12} aria-hidden="true" />
                 <span>Add Assertion</span>
@@ -234,7 +234,7 @@ export function SaveTestModal({
                       borderColor: 'var(--rl-border)',
                       backgroundColor: 'var(--rl-surface)',
                     }}
-                    className="flex flex-wrap items-center gap-2 rounded-[3px] border p-2"
+                    className="flex flex-wrap items-center gap-2 rounded-ctl border p-2"
                   >
                     <select
                       id={`assertion-type-${rule.id}`}
@@ -257,7 +257,7 @@ export function SaveTestModal({
                         backgroundColor: 'var(--rl-elevated)',
                         color: 'var(--rl-ink)',
                       }}
-                      className="min-h-[44px] rounded-[2px] border px-2.5 py-1.5 font-mono text-xs"
+                      className="min-h-[44px] rounded-chip border px-2.5 py-1.5 font-mono text-xs"
                     >
                       {ASSERTION_OPTIONS.map((opt) => (
                         <option key={opt.type} value={opt.type}>
@@ -286,7 +286,7 @@ export function SaveTestModal({
                           backgroundColor: 'var(--rl-elevated)',
                           color: 'var(--rl-ink)',
                         }}
-                        className="min-h-[44px] min-w-0 flex-1 rounded-[2px] border px-2.5 py-1.5 font-mono text-xs"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-chip border px-2.5 py-1.5 font-mono text-xs"
                       />
                     )}
 
@@ -296,7 +296,7 @@ export function SaveTestModal({
                         onClick={() => removeRule(rule.id)}
                         aria-label="Remove assertion"
                         style={{ color: 'var(--rl-muted)' }}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px]"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-chip"
                       >
                         <Trash size={13} aria-hidden="true" />
                       </button>
@@ -315,7 +315,7 @@ export function SaveTestModal({
               backgroundColor: 'var(--rl-surface)',
               color: 'var(--rl-ink)',
             }}
-            className="min-h-[44px] cursor-pointer items-start gap-2.5 rounded-[3px] border p-3 text-xs [&:not([hidden])]:flex"
+            className="min-h-[44px] cursor-pointer items-start gap-2.5 rounded-ctl border p-3 text-xs [&:not([hidden])]:flex"
           >
             <input
               id="save-test-export"
@@ -343,7 +343,7 @@ export function SaveTestModal({
                 backgroundColor: 'var(--rl-err-soft)',
                 color: 'var(--rl-err)',
               }}
-              className="rounded-[2px] border px-3 py-2 font-mono text-xs"
+              className="rounded-chip border px-3 py-2 font-mono text-xs"
             >
               {error}
             </div>
@@ -362,7 +362,7 @@ export function SaveTestModal({
               backgroundColor: 'var(--rl-surface)',
               color: 'var(--rl-ink)',
             }}
-            className="min-h-[44px] min-w-[44px] rounded-[3px] border px-4 py-2 text-xs font-medium"
+            className="min-h-[44px] min-w-[44px] rounded-ctl border px-4 py-2 text-xs font-medium"
           >
             Cancel
           </button>
@@ -370,10 +370,10 @@ export function SaveTestModal({
             type="submit"
             disabled={saving}
             style={{
-              backgroundColor: 'var(--rl-accent)',
-              color: 'var(--rl-accent-ink)',
+              backgroundColor: 'var(--rl-cta)',
+              color: 'var(--rl-cta-ink)',
             }}
-            className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-[3px] px-4 py-2 text-xs font-medium disabled:opacity-50"
+            className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-ctl px-4 py-2 text-xs font-medium disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Save CI Regression Test'}
           </button>
