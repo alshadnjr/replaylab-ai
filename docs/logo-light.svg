@@ -1,15 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 64" width="345" height="80" role="img" aria-label="Replaylab">
   <title>Replaylab</title>
   <style>
-    .stem{animation:stem .45s cubic-bezier(.22,1,.36,1) both;transform-origin:19px 58px}
-    .bowl{animation:bowl .5s cubic-bezier(.34,1.3,.64,1) .28s both;transform-origin:26px 22px}
-    .leg{animation:leg .5s cubic-bezier(.34,1.3,.64,1) .55s both;transform-origin:26px 38px}
-    .word{animation:word .5s cubic-bezier(.22,1,.36,1) .75s both}
-    @keyframes stem{from{transform:scaleY(0)}}
-    @keyframes bowl{from{transform:scaleX(0)}}
-    @keyframes leg{from{transform:rotate(-50deg) scale(0)}}
-    @keyframes word{from{opacity:0;transform:translateX(-10px)}}
-    @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+    /* The logo is complete before and after it moves, so it shows even where animation is off. */
+    .bowl,.leg{animation:1.4s cubic-bezier(.45,0,.2,1) .5s 2}
+    .bowl{animation-name:bowl;transform-origin:26px 22px}
+    .leg{animation-name:leg;transform-origin:26px 38px}
+    @keyframes bowl{0%,100%{transform:none}35%,45%{transform:scaleX(.12)}85%{transform:scaleX(1.04)}}
+    @keyframes leg{0%,10%,100%{transform:none}45%,50%{transform:rotate(-38deg) scaleX(.3)}90%{transform:rotate(3deg)}}
+    @media (prefers-reduced-motion:reduce){.bowl,.leg{animation:none}}
   </style>
   <g class="stem"><path fill="#5b21b6" d="M12 6h14v52H12z"/></g>
   <g class="bowl"><path fill="#7c3aed" fill-rule="evenodd" d="M26 6h11a16 16 0 0 1 0 32H26zM29 22l12-8v16z"/></g>
